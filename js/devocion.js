@@ -11,7 +11,7 @@ const playerGod = () => world.playerGod ||= PLAYER_GODS[Math.floor(Math.random()
 // ¿Cuánto lo necesitaban? (0 = nada, 1 = mucho)
 function needOf(g){
   const pop = popOf(g) || 1, i = g.fy * W + g.fx;
-  return clamp((g.food < pop * 2 ? .5 : 0) + (droughtAt(i) > .4 ? .3 : 0) + (yearT - (g.misfortuneT ?? -1e9) < DAY_LEN ? .3 : 0) + (villagers.some(u => !u.dead && u.vid === g.id && u.sick) ? .2 : 0), 0, 1);
+  return clamp((g.food < pop * 2 ? .5 : 0) + (droughtAt(i) > .4 ? .3 : 0) + (yearT - (g.misfortuneT ?? -1e9) < DAY_LEN ? .3 : 0) + (villagersOf(g.id).some(u => !u.dead && u.vid === g.id && u.sick) ? .2 : 0), 0, 1);
 }
 let giftT = 0;
 // Una ayuda del jugador cerca de un pueblo (desde las herramientas: animales, gente, agua, árboles)

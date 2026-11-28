@@ -343,6 +343,7 @@ function spawnVillagers(){
 }
 const auraCache = new Map();
 const auraCol = v => { const g = villageById(v.vid); if (!g) return '255,255,255'; let c = auraCache.get(g); if (!c) { c = (g.col || villageColor(g)).join(','); auraCache.set(g, c); } return c; };
+const dotLayer = {};
 function drawVillagers(){
   if (!villagers.length && !villages.length) return;
   auraCache.clear();
@@ -354,11 +355,25 @@ function drawVillagers(){
   if (zoom < 1) {
     for (const g of camps) drawCampFlames(g, now);
     for (const q of campQueue) q.f();
+    if (pixFast()) { // (en píxeles, directamente: vista.js)
+      const L = pixLayer(dotLayer), B = L.buf, w = L.w, h = L.h, sz = zoom, ox = Math.round(offX), oy = Math.round(offY), pw = Math.max(1, Math.round(3 * sz)), ph = Math.max(1, Math.round(6 * sz));
+      for (const v of villagers) {
+        if (v.dead || v.away || v.boat || v.appear < .25 || (v.sleep && v.home != null) || v.x < vx0 - 4 || v.x > vx1 + 4 || v.y < vy0 - 8 || v.y > vy1 + 4) continue;
+        let vx = v.x, vy = v.y; if (v._ln > 0) { const f = (now - v._lt) / v._ln; if (f >= 0 && f < 1) { vx = v._lx + (v.x - v._lx) * f; vy = v._ly + (v.y - v._ly) * f; } }
+        const sx = Math.round(ox + (vx - 1) * sz), sy = Math.round(oy + (vy - 6) * sz); if (sx < 0 || sy < 0 || sx + pw > w || sy + ph > h) continue;
+        const c = cssU32(v.shirt || '#d8d0c0'); for (let yy = 0; yy < ph; yy++) { let o = (sy + yy) * w + sx; for (let xx = 0; xx < pw; xx++) B[o++] = c; }
+      }
+      pixFlush(L); return;
+    }
+    const byCol = new Map(), add = (c, x, y, h) => { let P = byCol.get(c); if (!P) byCol.set(c, P = new Path2D()); P.rect(x, y, 3, h); }; // (agrupados por color: un relleno por color en vez de dos por persona)
     for (const v of villagers) {
       if (v.dead || v.away || v.boat || v.appear < .25 || (v.sleep && v.home != null) || v.x < vx0 - 4 || v.x > vx1 + 4 || v.y < vy0 - 8 || v.y > vy1 + 4) continue;
-      const x = Math.round(v.x) - 1, y = Math.round(v.y);
-      vctx.fillStyle = v.shirt || '#d8d0c0'; vctx.fillRect(x, y - 4, 3, 4); vctx.fillStyle = v.skin || '#e0ae80'; vctx.fillRect(x, y - 6, 3, 2);
+      let vx = v.x, vy = v.y; if (v._ln > 0) { const f = (now - v._lt) / v._ln; if (f >= 0 && f < 1) { vx = v._lx + (v.x - v._lx) * f; vy = v._ly + (v.y - v._ly) * f; } } // (deslizado entre turnos: sociedad.js)
+      const x = Math.round(vx) - 1, y = Math.round(vy);
+      if (zoom < WAVE_ZOOM) add(v.shirt || '#d8d0c0', x, y - 6, 6); // (muy de lejos la cara es medio píxel: un solo trazo)
+      else { add(v.shirt || '#d8d0c0', x, y - 4, 4); add(v.skin || '#e0ae80', x, y - 6, 2); }
     }
+    for (const [c, P] of byCol) { vctx.fillStyle = c; vctx.fill(P); }
     return;
   }
   for (const v of [...villagers].sort((a, b) => a.y - b.y)) {

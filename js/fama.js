@@ -96,7 +96,7 @@ function drawCastles(now){
       vctx.fillStyle = 'rgba(0,0,0,.28)'; vctx.fillRect(tx - 1, y1, w + 2, 2);
       vctx.fillStyle = '#22201e'; vctx.fillRect(tx - 1, top - 1, w + 2, h + 1); // contorno
       vctx.fillStyle = '#8e8a82'; vctx.fillRect(tx, top, w, h);
-      for (let yy = top + 2; yy < y1; yy += 3) { vctx.fillStyle = '#76726a'; vctx.fillRect(tx, yy, w, 1); for (let xx = tx + ((yy / 3) % 2 ? 1 : 3); xx < tx + w; xx += 4) vctx.fillRect(xx, yy - 2, 1, 2); } // sillares
+      for (let yy = top + 2; zoom >= WAVE_ZOOM && yy < y1; yy += 3) { vctx.fillStyle = '#76726a'; vctx.fillRect(tx, yy, w, 1); for (let xx = tx + ((yy / 3) % 2 ? 1 : 3); xx < tx + w; xx += 4) vctx.fillRect(xx, yy - 2, 1, 2); } // sillares
       vctx.fillStyle = '#aaa69e'; vctx.fillRect(tx, top, 2, h); vctx.fillStyle = '#64605a'; vctx.fillRect(tx + w - 2, top, 2, h); // luz y sombra
       vctx.fillStyle = '#22201e'; vctx.fillRect(tx - 2, top - 3, w + 4, 3); vctx.fillStyle = '#9a968e'; vctx.fillRect(tx - 1, top - 3, w + 2, 2); // remate más ancho
       for (let k = 0; k < w + 2; k += 3) { vctx.fillStyle = '#22201e'; vctx.fillRect(tx - 1 + k, top - 6, 3, 3); vctx.fillStyle = '#9a968e'; vctx.fillRect(tx + k, top - 5, 2, 2); } // almenas

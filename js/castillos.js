@@ -26,7 +26,10 @@ for (const [k, F] of Object.entries(FORTS)) { OBJ['castle:' + k] = [F.name, 'hou
 BLD.add('castle'); BUILD_DIMS.castle = [7, 11]; KIND_DIMS.castillo = [7, 11]; KIND_DIMS.foso = [1, 1]; TASK_KIND.castillo = 'castillo';
 BLD_TYPE.castle = 'Defensa'; OFICIOS.constructor.push('castillo', 'foso'); OFICIOS.soldado.push('abastecer');
 const FORT_PROG = 14; // visitas de obra para acabarlo
-const fortIn = g => villagers.filter(u => !u.dead && u.inFort === g.id);
+// Quién está dentro de cada castillo: agrupados una vez por paso (al leer se comprueba que sigue dentro)
+let finT = -1, finA = null, finN = -1, finM = new Map();
+const fortIn = g => { if (finT !== yearT || finA !== villagers || finN !== villagers.length) { finT = yearT; finA = villagers; finN = villagers.length; finM = new Map(); for (const u of villagers) if (u.inFort != null) { let L = finM.get(u.inFort); if (!L) finM.set(u.inFort, L = []); L.push(u); } }
+  return (finM.get(g.id) || []).filter(u => !u.dead && u.inFort === g.id); };
 const fortOf = g => g.fort && g.fort.built && !g.fort.ruined && world.objs[g.fort.i] && world.objs[g.fort.i].key.startsWith('castle:') ? g.fort : null;
 const fortCost = (g, k) => { const F = FORTS[k], m = hasLaw(g, 'fortificacion') ? .75 : 1, c = {}; for (const [f] of MATS) if (F[f]) c[f] = Math.ceil(F[f] * m); return c; };
 const FORT_REG = ['monarquia', 'monarquia_parlamentaria', 'fascismo', 'dictadura', 'oligarquia'];
@@ -244,7 +247,7 @@ function fortCall(g, f){
 function fortLife(g, f, el, gx, gy){
   for (const u of villagers) {
     if (u.dead || !u.task || u.task.fortGo !== g.id) continue;
-    if (Math.hypot(u.x - gx, u.y - gy) < 10) { u.task = { k:'viaje', fort:g.id }; u.away = true; u.inFort = g.id; }
+    if (Math.hypot(u.x - gx, u.y - gy) < 10) { u.task = { k:'viaje', fort:g.id }; u.away = true; u.inFort = g.id; if (finT === yearT) { let L = finM.get(g.id); if (!L) finM.set(g.id, L = []); L.push(u); } }
     else if (yearT > u.task.until) u.task = null;
   }
   const inside = fortIn(g), n = inside.length; if (!n) return;

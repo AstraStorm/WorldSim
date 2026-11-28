@@ -7,7 +7,7 @@
 const RICH_K = 3;
 function wealthLines(g){
   if (g.wealthT > yearT - 10 && g.wealthLines) return g.wealthLines;
-  const ms = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H).map(u => u.money || 0).sort((a, b) => a - b), med = ms[ms.length >> 1] || 0;
+  const ms = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H).map(u => u.money || 0).sort((a, b) => a - b), med = ms[ms.length >> 1] || 0;
   g.wealthT = yearT; return g.wealthLines = { rich:Math.max(8, med * RICH_K), poor:Math.max(.5, med * .25) };
 }
 const isRich = (u, g) => g && g.coin && (u.money || 0) >= wealthLines(g).rich;
@@ -42,7 +42,7 @@ function drawWealth(v, x, y, top){
 }
 function wealthCard(g){
   if (!g.coin) return '';
-  const ps = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H), rich = ps.filter(u => isRich(u, g)).length, poor = ps.filter(u => (u.money || 0) < wealthLines(g).poor).length;
+  const ps = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H), rich = ps.filter(u => isRich(u, g)).length, poor = ps.filter(u => (u.money || 0) < wealthLines(g).poor).length;
   const man = housesOf(g).filter(i => world.objs[i].key === 'house:mansion').length, sh = housesOf(g).filter(i => world.objs[i].key === 'house:chabola').length;
   return `<h4>Riqueza</h4><div class="muted" style="font-size:12px">${rich} ricos y ${poor} pobres${man ? ` · ${man} ${man === 1 ? 'mansión' : 'mansiones'}` : ''}${sh ? ` · ${sh} ${sh === 1 ? 'chabola' : 'chabolas'}` : ''}</div>`;
 }

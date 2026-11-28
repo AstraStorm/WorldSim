@@ -19,7 +19,7 @@ const townAtWar = g => { const id = nationOf(g).id; return [...rels.values()].so
 function migAppeal(g){
   const c = g._ma; if (c && yearT - c.t < 20 && yearT >= c.t) return c.v;
   const pop = popOf(g); let a = 1;
-  if (g.coin) { const ps = villagers.filter(v => !v.dead && v.vid === g.id && v.wage != null), w = ps.length ? ps.reduce((s, v) => s + v.wage, 0) / ps.length : 0; a += clamp(w / Math.max(1, costOfLiving(g)) - 1, -.6, .8) * .8; }
+  if (g.coin) { const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && v.wage != null), w = ps.length ? ps.reduce((s, v) => s + v.wage, 0) / ps.length : 0; a += clamp(w / Math.max(1, costOfLiving(g)) - 1, -.6, .8) * .8; }
   else a -= .2;
   a += g.food >= pop * 2 ? .15 : g.food < pop * .6 ? -.4 : 0;
   a += houseCap(g) + 4 - pop >= 3 ? .15 : -.25;
@@ -74,7 +74,7 @@ function migWhy(a, b){
 // Lo que piensa la gente del pueblo que recibe: unos lo celebran, otros no (según su ideología)
 function migArrive(v, to){
   if (!v.migr) return; const right = (v2 => (v2.ideo || 0) > .35);
-  const ps = villagers.filter(u => !u.dead && u.vid === to.id && ageOf(u) >= ADULT_H); if (ps.length < 6) return;
+  const ps = villagersOf(to.id).filter(u => !u.dead && u.vid === to.id && ageOf(u) >= ADULT_H); if (ps.length < 6) return;
   const against = ps.filter(right).length / ps.length;
   if (against > .55 && !hasLaw(to, 'derechos_humanos')) to.anger = Math.min(100, (to.anger || 0) + .6);
 }

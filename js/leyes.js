@@ -100,8 +100,8 @@ function lawWakeTick(g){
 // ---- El voto con sentido: ideas + lo que le toca a cada uno ----
 function lawNeed(u, g, law){
   const age = ageOf(u), adultsMoney = g.moneyMed ?? 0, m = u.money || 0, rich = m > adultsMoney * 2.5 && m > 30, poor = m < adultsMoney * .6, ob = u.oficio === 'obrero', boss = u.facBoss != null;
-  const wage = typeof wageDay === 'function' && g.coin ? wageDay(u) : null, low = wage != null && wage < costOfLiving(g), old = u.life && age > u.life * .7, kids = villagers.some(k => !k.dead && (k.parents && (k.parents[0] === u || k.parents[1] === u)) && ageOf(k) < ADULT_H);
-  const war = [...rels.values()].some(r => r.war && (r.war.att === nationOf(g).id || r.war.def === nationOf(g).id)), owner = u.home != null && typeof deedOf === 'function' && (deedOf(g, u.home) || {}).o === pidOf(u);
+  const wage = typeof wageDay === 'function' && g.coin ? wageDay(u) : null, low = wage != null && wage < costOfLiving(g), old = u.life && age > u.life * .7, kids = (u.kids || []).some(k => !k.dead && ageOf(k) < ADULT_H); // (sus hijos, de su lista: repasar a todo el mundo por cada votante hundía los fps)
+  const war = stepMemo('lawWar' + g.id, () => [...rels.values()].some(r => r.war && (r.war.att === nationOf(g).id || r.war.def === nationOf(g).id))), owner = u.home != null && typeof deedOf === 'function' && (deedOf(g, u.home) || {}).o === pidOf(u);
   switch (law) {
     case 'salario_minimo': return (low ? .8 : 0) + (ob ? .3 : 0) - (boss || rich ? .7 : 0);
     case 'renta_basica': return (poor ? .8 : 0) - (rich ? .7 : 0);
@@ -129,7 +129,7 @@ function lawNeed(u, g, law){
     case 'prohibir_juego': return (u.casRuin != null ? .9 : 0) - (u.gamb === 2 ? .9 : 0) - (u.casOwn ? 1 : 0);
     case 'loteria': return poor ? .4 : 0;
     case 'natalidad': return kids ? .4 : 0;
-    case 'cuarentena': return villagers.some(k => !k.dead && k.vid === g.id && k.sick) ? .6 : -.2;
+    case 'cuarentena': return villagersOf(g.id).some(k => !k.dead && k.vid === g.id && k.sick) ? .6 : -.2;
     case 'reparto': return (poor || u.food < .4 ? .8 : 0) - (rich ? .6 : 0);
     case 'pensiones_': return 0;
   }
@@ -183,7 +183,7 @@ function worksUse(g){
     const wantIt = k === 'escuela' ? !hasSchool(g) && (g.know || {}).escritura && g.hall != null && pop >= 10 : !hasInst(g, 'universidad') && INSTS.universidad.want(g);
     if (!wantIt || busyWith(g, k) || !worksOk(g, k)) continue;
     const mat = k === 'escuela' ? (g.wood >= 12 && g.stone >= 6) || g.wood >= 22 : instAfford(g, INSTS.universidad); if (!mat) continue;
-    const who = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H && !u.away && !u.boat && !u.sleep && u !== g.leader && !(u.task && ['asalto', 'refugio', 'beber', 'comer', 'protesta'].includes(u.task.k)) && !(u.actT > 0))
+    const who = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H && !u.away && !u.boat && !u.sleep && u !== g.leader && !(u.task && ['asalto', 'refugio', 'beber', 'comer', 'protesta'].includes(u.task.k)) && !(u.actT > 0))
       .sort((a, b) => (b.oficio === 'constructor') - (a.oficio === 'constructor'))[0]; if (!who) continue;
     const t = setupTask(who, g, k); if (!t) continue;
     releaseTask(who); who.task = t; who.lastD = Infinity; who.wait = 0;

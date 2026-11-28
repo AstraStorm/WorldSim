@@ -154,6 +154,7 @@ function drawPowerLines(){
     if (!isPowered(g, tc.i % W, (tc.i / W) | 0)) { rest.push(tc); continue; }
     tc.lit = night; tc.elec = true;
     if (px < x0 - 6 || px > x1 + 6 || py < y0 - 16 || py > y1 + 4) continue;
+    if (zoom < WAVE_ZOOM) { vctx.fillStyle = night ? '#fff6d0' : '#4a4e56'; vctx.fillRect(px, py - 12, 2, 13); continue; } // (de lejos, una rayita)
     vctx.fillStyle = 'rgba(0,0,0,.25)'; vctx.fillRect(px - 1, py, 3, 1);
     vctx.fillStyle = '#4a4e56'; vctx.fillRect(px, py - 12, 1, 13); vctx.fillRect(px, py - 13, 3, 1); vctx.fillStyle = '#2a2c30'; vctx.fillRect(px + 2, py - 13, 2, 2);
     vctx.fillStyle = night ? '#fff6d0' : '#a8acb4'; vctx.fillRect(px + 2, py - 11, 2, 1);

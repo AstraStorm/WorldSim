@@ -129,7 +129,7 @@ runProtest = function(g){
   // Se suma quien pasa cerca y está de acuerdo
   if (p.kind !== 'cacerolada' && L && yearT > p.joinT && live.length < 32) { p.joinT = yearT + 3;
     for (const u of p.who) if (!u.dead && !(u.task && u.task.k === 'protesta') && !p.quit.includes(u) && protFree(u) && (!u.task || ['ocio', 'pasear'].includes(u.task.k)) && u.food > .3 && u.water > .35) protTask(p, u); // (los que fueron a comer o a beber, vuelven)
-    const gi = govIdeo(g), tyr = tyranny(g), add = villagers.filter(u => u.vid === g.id && u !== g.leader && !p.who.includes(u) && protFree(u) && ageOf(u) >= ADULT_H && Math.abs(u.x - L.x) < 60 && Math.abs(u.y - L.y) < 60 && (!u.task || ['ocio', 'pasear', 'comerciar', 'vender'].includes(u.task.k)) && protScore(u, g, p.grief, gi, tyr) + Math.random() * .3 > .6).slice(0, 3);
+    const gi = govIdeo(g), tyr = tyranny(g), add = villagersOf(g.id).filter(u => u.vid === g.id && u !== g.leader && !p.who.includes(u) && protFree(u) && ageOf(u) >= ADULT_H && Math.abs(u.x - L.x) < 60 && Math.abs(u.y - L.y) < 60 && (!u.task || ['ocio', 'pasear', 'comerciar', 'vender'].includes(u.task.k)) && protScore(u, g, p.grief, gi, tyr) + Math.random() * .3 > .6).slice(0, 3);
     for (const u of add) { p.who.push(u); protTask(p, u); }
     if (add.length && !p.grew && p.who.length >= p.n0 * 1.5 && p.who.length >= 8) { p.grew = true; notify(`La ${PROT_KIND[p.kind].toLowerCase()} de ${g.name} crece por el camino: ya son ${p.who.length} personas`, { x:L.x, y:L.y }); } }
   const rep = g.repressed || 0, said = p.said; if (!said && p.grief) g.grief = p.grief; /* (responden a lo que piden, aunque el pueblo ya tenga otra queja) */ protBase.apply(this, arguments);

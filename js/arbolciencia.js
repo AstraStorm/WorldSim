@@ -49,7 +49,7 @@ research = function(g, pts){
   const first = !(world.sciFirst ||= {})[next.k]; if (first) world.sciFirst[next.k] = n.id;
   notify(`${first ? '¡Por primera vez en el mundo! ' : ''}Los sabios de ${n.name} descubren ${next.txt}: ${next.eff}`, { x:n.fx * T, y:n.fy * T });
   sendNews(n, `los sabios de ${n.name} han descubierto ${next.txt}`);
-  if (first) { const sage = villagers.filter(u => !u.dead && u.vid === n.id && ageOf(u) >= ADULT_H).sort((a, b) => (b.oficio === 'sabio') - (a.oficio === 'sabio') || (b.edu || 0) - (a.edu || 0))[0]; if (sage) addHero(n, sage, `fue de los primeros del mundo en descubrir ${next.txt}`); }
+  if (first) { const sage = villagersOf(n.id).filter(u => !u.dead && u.vid === n.id && ageOf(u) >= ADULT_H).sort((a, b) => (b.oficio === 'sabio') - (a.oficio === 'sabio') || (b.edu || 0) - (a.edu || 0))[0]; if (sage) addHero(n, sage, `fue de los primeros del mundo en descubrir ${next.txt}`); }
   { const el = $('sciTree'); if (el && !el.hidden) renderSciTree(); }
 };
 const sciRate = n => { const H = n.sciHist || []; if (H.length < 2) return 0; const [d0, t0] = H[0], [d1, t1] = H[H.length - 1]; return d1 > d0 ? (t1 - t0) / (d1 - d0) : 0; };
@@ -155,7 +155,7 @@ setInterval(() => { const el = $('sciTree'); if (el && !el.hidden && !el.matches
 function scienceTab(g){
   const n = nationOf(g), S = sciOf(g), got = DISCOVERIES.filter(d => S[d.k]).sort((a, b) => S[a.k] - S[b.k]), next = sciGoal(g), kn = g.know || {};
   const towns = liveTowns().filter(o => nationOf(o) === n), unis = towns.filter(o => hasInst(o, 'universidad')).length;
-  const sages = villagers.filter(u => !u.dead && u.vid === g.id && u.oficio === 'sabio').length, rate = sciRate(n);
+  const sages = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.oficio === 'sabio').length, rate = sciRate(n);
   const rank = sciNations().indexOf(n) + 1, avail = DISCOVERIES.filter(d => !S[d.k] && d.req.every(k => S[k]));
   const inst = [['Escuela', hasSchool(g)], ['Universidad', hasInst(g, 'universidad')], ['Academia', hasInst(g, 'academia')], ['Imprenta', hasInst(g, 'imprenta')]];
   let h = `<div class="tiles">${tile('Descubrimientos', `${got.length}/${DISCOVERIES.length}`, n === g ? 'de la nación' : `de ${esc(n.name)}`)}${tile('Puesto', rank ? `${rank}.º` : '—', 'entre las naciones')}${tile('Ritmo', rate ? `${Math.round(rate)}` : '—', 'puntos por día')}${tile('Sabios', sages, unis ? `${unis} universidad${unis > 1 ? 'es' : ''} en la nación` : 'sin universidad en la nación')}</div>`;

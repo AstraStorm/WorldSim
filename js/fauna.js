@@ -186,6 +186,15 @@ function drawArt(sp, P, frame, baby){
   bc.ax = bw >> 1;
   return bc;
 }
+// Color medio de un dibujo (una vez por dibujo, en un lienzo de 1 píxel)
+const toneC = new WeakMap(); let toneCv = null;
+function spriteTone(s){
+  let c = toneC.get(s); if (c) return c;
+  if (!toneCv) { toneCv = document.createElement('canvas'); toneCv.width = toneCv.height = 1; }
+  const x = toneCv.getContext('2d', { willReadFrequently:true }); x.clearRect(0, 0, 1, 1); x.imageSmoothingEnabled = true; x.drawImage(s, 0, 0, 1, 1);
+  const d = x.getImageData(0, 0, 1, 1).data, k = d[3] ? 255 / d[3] : 1; // (sin el transparente: el color del animal)
+  c = `rgb(${Math.min(255, d[0] * k) | 0},${Math.min(255, d[1] * k) | 0},${Math.min(255, d[2] * k) | 0})`; toneC.set(s, c); return c;
+}
 function animalSprite(a, frame){
   const S = ANIMALS[a.sp], baby = (yearT - a.born) / YEAR < ADULT, flip = a.dir < 0;
   // Las razas del frío tienen el pelaje más claro y espeso; las del calor, más tostado
@@ -321,11 +330,20 @@ function nearAnimal(a){
 }
 // Orilla más cercana de agua dulce sin helar ni seca (o un charco de lluvia), buscando en anillos alrededor.
 // El agua del mar es salada: no les quita la sed, así que nunca van a beber a la costa
+// (por zonas de 4×4 casillas: los animales de una manada buscan casi desde el mismo sitio; sin agua cerca, la búsqueda
+// recorría miles de casillas por cada animal sediento)
+const waterA = new Map(); let waterAW = null;
 function findWater(a){
+  if (waterAW !== world) { waterA.clear(); waterAW = world; }
+  const key = (Math.floor(a.y / T) >> 2) * W + (Math.floor(a.x / T) >> 2), c = waterA.get(key);
+  if (c && yearT - c.t < (c.p ? 4 : 12) && yearT >= c.t && (!c.p || !frozen(c.p.i))) return c.p;
+  const p = findWater0(a); if (waterA.size > 4000) waterA.clear(); waterA.set(key, { t:yearT, p }); return p;
+}
+function findWater0(a){
   const tx = Math.floor(a.x / T), ty = Math.floor(a.y / T);
   for (let r = 1; r <= 30; r++) for (let k = 0; k < 8 * r; k++) {
     const side = Math.floor(k / (2 * r)), s2 = k % (2 * r) - r;
-    const x = tx + [s2, r, -s2, -r][side], y = ty + [-r, s2, r, -s2][side];
+    const x = tx + (side === 0 ? s2 : side === 1 ? r : side === 2 ? -s2 : -r), y = ty + (side === 0 ? -r : side === 1 ? s2 : side === 2 ? r : -s2);
     if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
     const i = y * W + x, b = world.biome[i];
     const puddle = !WATER[b] && floodA && floodA[i] > .35;
@@ -341,12 +359,12 @@ function updateAnimals(dt){
   for (const a of animals) { const k = aCell(a.x, a.y); let l = aGrid.get(k); if (!l) aGrid.set(k, l = []); l.push(a); }
   const seasonI = seasonInfo().i, counts = {};
   for (const a of animals) counts[a.sp] = (counts[a.sp] || 0) + (a.dead ? 0 : 1);
-  const [lx0, ly0, lx1, ly1] = visibleRect(), half = (aLod = (aLod + 1) & 3), dtAll = dt;
+  const [lx0, ly0, lx1, ly1] = visibleRect(), half = (aLod = (aLod + 1) & 3), dtAll = dt, aFarLod = zoom < WAVE_ZOOM && villagers.length > 1500; // (con el mapa muy alejado y un mundo enorme, también los que se ven)
   for (const a of animals) {
     if (a.dead) continue;
     // Lejos de la vista (o con el mapa entero a la vista, que se ven diminutos), los animales salvajes piensan un paso sí y otro no (con el doble de tiempo): lo mismo, con la mitad de trabajo
     let dt = dtAll;
-    if (!a.dom && !a.lead && (a.x < lx0 - 60 || a.x > lx1 + 60 || a.y < ly0 - 60 || a.y > ly1 + 60)) { if ((a.lod = (a.lod ?? Math.floor(Math.random() * 4)) & 3) !== half) continue; dt = dtAll * 4; } // (fuera de la vista, uno de cada cuatro pasos: en los mapas enormes hay miles)
+    if (!a.dom && !a.lead && (aFarLod || a.x < lx0 - 60 || a.x > lx1 + 60 || a.y < ly0 - 60 || a.y > ly1 + 60)) { if ((a.lod = (a.lod ?? Math.floor(Math.random() * 4)) & 3) !== half) continue; dt = dtAll * 4; } // (fuera de la vista, uno de cada cuatro pasos: en los mapas enormes hay miles)
     const S = ANIMALS[a.sp], age = (yearT - a.born) / YEAR;
     a.moving = false;
     // Muerte por vejez, lava, hambre, frío o sed
@@ -568,6 +586,17 @@ let animQ = [], animI = 0;
 function drawAnimals(limit = Infinity){
   if (limit === -1) { animQ = [...animals].sort((p, q) => p.y - q.y); animI = 0; return; }
   const [x0, y0, x1, y1] = visibleRect();
+  // Muy de lejos (cada animal ocupa dos o tres píxeles): una manchita de su color, todas las del mismo color de una vez
+  if (zoom < WAVE_ZOOM && limit === Infinity) {
+    const byCol = new Map();
+    for (; animI < animQ.length; animI++) {
+      const a = animQ[animI]; if (a.rider || a.dead || a.x < x0 - 10 || a.x > x1 + 10 || a.y < y0 - 10 || a.y > y1 + 14) continue;
+      const s = animalSprite(a, 0), c = spriteTone(s); let P = byCol.get(c); if (!P) byCol.set(c, P = new Path2D());
+      P.rect(Math.round(a.x) - s.ax + 1, Math.round(a.y) - Math.round(s.height * .66), Math.max(2, s.width - 2), Math.max(2, Math.round(s.height * .6)));
+    }
+    for (const [c, P] of byCol) { vctx.fillStyle = c; vctx.fill(P); }
+    return;
+  }
   for (; animI < animQ.length && animQ[animI].y <= limit; animI++) {
     const a = animQ[animI];
     if (a.rider || a.x < x0 - 10 || a.x > x1 + 10 || a.y < y0 - 10 || a.y > y1 + 14) continue; // el montado se pinta con su jinete
@@ -583,7 +612,7 @@ function drawAnimals(limit = Infinity){
       vctx.fillStyle = `rgba(225,242,255,${.5 + .2 * Math.sin(tt * 3 + a.y)})`;
       vctx.fillRect(left - 1, wy, 2, 1); vctx.fillRect(left + s.width - 1, wy, 2, 1); vctx.fillRect(left + 2, wy + 1, Math.max(2, s.width - 4), 1);
     } else {
-      vctx.fillStyle = 'rgba(0,0,0,.25)'; vctx.fillRect(x - (s.width >> 2), y + 1, s.width >> 1, 1);
+      if (zoom >= WAVE_ZOOM) { vctx.fillStyle = 'rgba(0,0,0,.25)'; vctx.fillRect(x - (s.width >> 2), y + 1, s.width >> 1, 1); } // (la sombra, solo de cerca)
       vctx.drawImage(s, left, top + (a.eatT > 0 ? Math.round(Math.sin(a.eatT * 8)) : 0)); drawHurt(a, s, left, top);
     }
     // Los árboles y rocas que están delante (base más abajo) se repintan encima: el animal queda detrás

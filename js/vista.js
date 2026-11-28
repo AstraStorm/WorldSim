@@ -25,6 +25,31 @@ function centerOn(px, py, z){ if (!isFinite(px) || !isFinite(py) || !isFinite(z)
 
 function drawAir(t){} // (lo amplían los módulos de lo que vuela)
 let liveQ = []; // lo que se pinta en vivo en el suelo (aspas, balancines, silos...): por altura, intercalado con la gente
+const topLayer = { cv:document.createElement('canvas'), x:null, k:'', t:-1 }; topLayer.x = topLayer.cv.getContext('2d');
+// Pinta un lienzo del tamaño de la pantalla tal cual, sin la transformación de la cámara
+function pixBlit(cv){ const m = vctx.getTransform(); vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(cv, 0, 0); vctx.setTransform(m); }
+// Capas de píxeles: de lejos, los miles de puntitos y flechas de la gente se escriben directamente en un búfer del
+// tamaño de la pantalla (una sola subida por fotograma) en vez de miles de trazos sueltos
+const pixFast = () => zoom < WAVE_ZOOM && (window.devicePixelRatio || 1) === 1 && !window.PIX_OFF;
+function pixLayer(L){ const w = view.width, h = view.height; if (!L.cv) { L.cv = document.createElement('canvas'); L.x = L.cv.getContext('2d'); }
+  if (L.w !== w || L.h !== h) { L.cv.width = w; L.cv.height = h; L.img = L.x.createImageData(w, h); L.buf = new Uint32Array(L.img.data.buffer); L.w = w; L.h = h; } else L.buf.fill(0); return L; }
+function pixFlush(L){ L.x.putImageData(L.img, 0, 0); pixBlit(L.cv); }
+const cssU32C = new Map(); let cssCtx = null;
+function cssU32(c){ let u = cssU32C.get(c); if (u !== undefined) return u;
+  if (!cssCtx) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; cssCtx = cv.getContext('2d', { willReadFrequently:true }); }
+  cssCtx.clearRect(0, 0, 1, 1); cssCtx.fillStyle = '#000'; cssCtx.fillStyle = c; cssCtx.fillRect(0, 0, 1, 1); const d = cssCtx.getImageData(0, 0, 1, 1).data;
+  u = ((d[3] << 24) | (d[2] << 16) | (d[1] << 8) | d[0]) >>> 0; cssU32C.set(c, u); return u; }
+// La flecha de cada color, ya pintada (los mismos trazos que la de siempre), como píxeles
+const arrowSpr = new Map();
+function arrowSprite(A){ let s = arrowSpr.get(A.key); if (s) return s;
+  const cv = document.createElement('canvas'); cv.width = 15; cv.height = 12; const x = cv.getContext('2d', { willReadFrequently:true }), ax = 7.5, ay = 9.5, c = A.c;
+  x.fillStyle = 'rgba(0,0,0,.8)'; x.beginPath(); x.moveTo(ax - 6.5, ay - 8.5); x.lineTo(ax + 6.5, ay - 8.5); x.lineTo(ax, ay + 1.5); x.closePath(); x.fill();
+  x.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; x.beginPath(); x.moveTo(ax - 4.5, ay - 7); x.lineTo(ax + 4.5, ay - 7); x.lineTo(ax, ay - 1); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(ax - 3.5, ay - 7, 7, 1.2);
+  s = { d:new Uint32Array(x.getImageData(0, 0, 15, 12).data.buffer.slice(0)), w:15, h:12 }; arrowSpr.set(A.key, s); return s; }
+const arrowLayer = {};
+const FAR_REFRESH = 250; // ms entre repintados de la capa de lejos (si la cámara no se mueve)
+const farLayer = { cv:document.createElement('canvas'), x:null, k:'', t:0, n:0, dirty:false }; farLayer.x = farLayer.cv.getContext('2d');
 function draw(t){
   if (!world || !cw || busy) return;
   liveQ = [];
@@ -39,6 +64,20 @@ function draw(t){
   // Temblor de cámara durante los terremotos
   const jx = shake && !reduceMotion ? (Math.random() - .5) * shake * 2 : 0, jy = shake && !reduceMotion ? (Math.random() - .5) * shake * 2 : 0;
   vctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy)));
+  // De lejos (sin oleaje), el terreno, los edificios y sus detalles (banderas, llamas, farolas, barcas...) se pintan en una
+  // capa del tamaño de la pantalla que se rehace unas 4 veces por segundo o al mover la cámara; los aldeanos, los animales,
+  // la noche y el tiempo siguen yendo en cada fotograma. Con miles de vecinos eran más de 10.000 trazos por fotograma
+  const farC = zoom < WAVE_ZOOM && !window.FAR_OFF, farK = farC ? `${view.width}x${view.height}|${zoom}|${Math.round(dpr * (offX + jx))}|${Math.round(dpr * (offY + jy))}` : '';
+  const farReuse = farC && farK === farLayer.k && (performance.now() - farLayer.t < FAR_REFRESH || ++farLayer.n < 3) && !farLayer.dirty, mainCtx = vctx; // (y nunca en fotogramas seguidos)
+  if (farReuse) { vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(farLayer.cv, 0, 0); vctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy))); }
+  else {
+  if (farC) {
+    const F = farLayer; if (F.cv.width !== view.width || F.cv.height !== view.height) { F.cv.width = view.width; F.cv.height = view.height; }
+    F.k = farK; F.t = performance.now(); F.dirty = false; F.n = 0;
+    F.x.setTransform(1, 0, 0, 1, 0, 0); F.x.clearRect(0, 0, F.cv.width, F.cv.height); F.x.imageSmoothingEnabled = false;
+    F.x.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy))); vctx = F.x;
+  }
+  try {
   // Orden: terreno → agua animada → árboles y rocas → aldeanos
   vctx.drawImage(terrain, 0, 0);
   if (waveImg && !reduceMotion && zoom >= WAVE_ZOOM) { const [a, b, c, d] = visibleRect(); vctx.drawImage(waveCv, a, b, c - a + 1, d - b + 1, a, b, c - a + 1, d - b + 1); } // (muy alejado, las olas no se distinguen: no se pintan)
@@ -73,6 +112,8 @@ function draw(t){
   drawFires(t, true);
   drawVillageFx(t);
   drawSeasonTint();
+  } finally { if (vctx !== mainCtx) { vctx = mainCtx; vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(farLayer.cv, 0, 0); vctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy))); } }
+  }
   drawCorpses(); // antes que los vivos: un animal vivo nunca queda tapado por uno que cae
   drawAnimals(-1);  // se ordenan los animales; se pintan intercalados con los aldeanos, el de más atrás primero
   drawVillagers();
@@ -127,7 +168,14 @@ function draw(t){
   drawHeightmap(t);
   drawThermal(t);
   drawWindmap(t);
-  drawTradeRoutes(performance.now()); drawWarLines(performance.now()); drawWarCamps(performance.now()); drawBattlefields(performance.now()); drawVillageNames(); // (campamentos y marcador: guerra.js)
+  // Rutas, frentes, campamentos y nombres: de lejos, en su capa (se rehace con la de fondo); el texto es de lo que más cuesta
+  if (farC && topLayer.k === farLayer.k && topLayer.t === farLayer.t) pixBlit(topLayer.cv);
+  else {
+    const T0 = topLayer, mainT = vctx;
+    if (farC) { if (T0.cv.width !== view.width || T0.cv.height !== view.height) { T0.cv.width = view.width; T0.cv.height = view.height; } T0.k = farLayer.k; T0.t = farLayer.t; const m = vctx.getTransform(); T0.x.setTransform(1, 0, 0, 1, 0, 0); T0.x.clearRect(0, 0, T0.cv.width, T0.cv.height); T0.x.setTransform(m); vctx = T0.x; }
+    try { drawTradeRoutes(performance.now()); drawWarLines(performance.now()); drawWarCamps(performance.now()); drawBattlefields(performance.now()); drawVillageNames(); } // (campamentos y marcador: guerra.js)
+    finally { if (vctx !== mainT) { vctx = mainT; pixBlit(T0.cv); } }
+  }
   if (params.objects) {
     // Destellos sobre los objetos épicos y legendarios
     for (const s of world.rare) {
@@ -159,18 +207,25 @@ function draw(t){
   // Flecha sobre cada aldeano para encontrarlo a cualquier zoom, del color de su nación (con borde dorado si la cámara lo sigue)
   const natCol = new Map(), colOf = v => { let c = natCol.get(v.vid); if (!c) { const g = villageById(v.vid); c = g ? villageColor(nationOf(g)) : [255, 255, 255]; natCol.set(v.vid, c); } return c; };
   // (agrupadas por color: un solo trazado para todas las flechas de cada nación, en vez de cientos)
-  const arrowsBy = new Map();
+  const pixA = pixFast(), PA = pixA ? pixLayer(arrowLayer) : null, arrowsBy = new Map(), arrowOfVid = new Map(), arrowCell = new Set(), crowd = villagers.length > 600, nowA = performance.now(), cell = zoom < WAVE_ZOOM && villagers.length > 1500 ? 8 : 6; // (con miles de vecinos, una flecha por color y por hueco de 6 px: se pisaban unas a otras igual)
   for (const v of villagers) {
     if (v.appear < .25 || v.dead || v.away || (v.sleep && v.home != null) || (zoom >= 4 && v !== follow) || (zoom >= 2 && v !== follow && v.task && v.task.k === 'asalto')) continue;
-    const sx = offX + v.x * zoom, sy = offY + (v.y - 8) * zoom - 4 - (reduceMotion ? 0 : Math.abs(Math.sin(t / 300)) * 3);
+    let vx = v.x, vy = v.y; if (v._ln > 0) { const f = (nowA - v._lt) / v._ln; if (f >= 0 && f < 1) { vx = v._lx + (v.x - v._lx) * f; vy = v._ly + (v.y - v._ly) * f; } } // (deslizado entre turnos: sociedad.js)
+    const sx = offX + vx * zoom, sy = offY + (vy - 8) * zoom - 4 - (reduceMotion ? 0 : Math.abs(Math.sin(t / 300)) * 3);
     if (sx < -10 || sy < -10 || sx > cw + 10 || sy > ch + 10) continue;
     if (v === follow) { const c = colOf(v); vctx.fillStyle = '#e9b949'; vctx.beginPath(); vctx.moveTo(sx - 6.5, sy - 8.5); vctx.lineTo(sx + 6.5, sy - 8.5); vctx.lineTo(sx, sy + 1.5); vctx.fill();
       vctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; vctx.beginPath(); vctx.moveTo(sx - 4.5, sy - 7); vctx.lineTo(sx + 4.5, sy - 7); vctx.lineTo(sx, sy - 1); vctx.fill(); continue; }
-    const c = colOf(v), key = c.join(','); let A = arrowsBy.get(key); if (!A) arrowsBy.set(key, A = { out:new Path2D(), inn:new Path2D(), hi:new Path2D(), c });
+    let A = arrowOfVid.get(v.vid); if (!A) { const c = colOf(v), key = c.join(','); A = arrowsBy.get(key); if (!A) arrowsBy.set(key, A = { out:new Path2D(), inn:new Path2D(), hi:new Path2D(), c, key, n:arrowsBy.size }); arrowOfVid.set(v.vid, A); } // (el grupo de color, por pueblo: sin crear textos por persona)
+    if (crowd) { const ck = (A.n * 4096 + Math.floor(sy / cell) + 64) * 4096 + Math.floor(sx / cell) + 64; if (arrowCell.has(ck)) continue; arrowCell.add(ck); }
+    if (pixA) { // (en píxeles: solo se pisan los que tapa la flecha)
+      const S = arrowSprite(A), x0 = Math.round(sx - 7.5), y0 = Math.round(sy - 9.5), B = PA.buf, w = PA.w; if (x0 < 0 || y0 < 0 || x0 + S.w > w || y0 + S.h > PA.h) continue;
+      for (let yy = 0, k = 0; yy < S.h; yy++) { let o = (y0 + yy) * w + x0; for (let xx = 0; xx < S.w; xx++, k++, o++) { const p = S.d[k]; if (p >>> 24) B[o] = p; } }
+      continue; }
     A.out.moveTo(sx - 6.5, sy - 8.5); A.out.lineTo(sx + 6.5, sy - 8.5); A.out.lineTo(sx, sy + 1.5); A.out.closePath();
     A.inn.moveTo(sx - 4.5, sy - 7); A.inn.lineTo(sx + 4.5, sy - 7); A.inn.lineTo(sx, sy - 1); A.inn.closePath();
     A.hi.rect(sx - 3.5, sy - 7, 7, 1.2);
   }
+  if (pixA) pixFlush(PA);
   vctx.fillStyle = 'rgba(0,0,0,.8)'; for (const A of arrowsBy.values()) vctx.fill(A.out);
   for (const A of arrowsBy.values()) { vctx.fillStyle = `rgb(${A.c[0]},${A.c[1]},${A.c[2]})`; vctx.fill(A.inn); }
   vctx.fillStyle = 'rgba(255,255,255,.55)'; for (const A of arrowsBy.values()) vctx.fill(A.hi);

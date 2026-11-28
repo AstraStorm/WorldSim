@@ -67,7 +67,7 @@ function mutualDefense(att, def){
     const r = rels.get(relKey(o, def)); if (!hasTreaty(r, 'defensa')) continue;
     const q = rels.get(relKey(o, att)); if (q) q.v = Math.max(-100, q.v - 30);
     const food = Math.min(20, o.food * .2), wood = Math.min(15, o.wood * .2); o.food -= food; o.wood -= wood; def.food += food; def.wood += wood;
-    const vols = villagers.filter(v => !v.dead && v.vid === o.id && v.weapon && !v.away).slice(0, 2);
+    const vols = villagersOf(o.id).filter(v => !v.dead && v.vid === o.id && v.weapon && !v.away).slice(0, 2);
     for (const v of vols) { releaseTask(v); v.vid = def.id; v.x = def.fx * T + (Math.random() - .5) * 12; v.y = def.fy * T + 6; }
     notify(`${o.name} cumple el pacto de defensa: condena el ataque de ${att.name} y manda a ${def.name} comida, madera${vols.length ? ` y ${vols.length} voluntario${vols.length > 1 ? 's' : ''} armado${vols.length > 1 ? 's' : ''}` : ''}`, { x:def.fx * T, y:def.fy * T });
   }

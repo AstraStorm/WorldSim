@@ -37,7 +37,7 @@ function staffGrief(g, adults, people){
 // Ceder a la protesta: dos más con ese oficio (los que más estudiaron), y durante un tiempo no se les cambia
 function staffConcede(g, grief){
   const o = { profesores:'maestro', medicos:'curandero', bomberos:'bombero' }[grief]; if (!o) return null;
-  const who = villagers.filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && v !== g.leader && !v.away && !['soldado', 'maestro', 'curandero', 'bombero'].includes(v.oficio)).sort((a, b) => (b.edu || 0) - (a.edu || 0)).slice(0, 2);
+  const who = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && v !== g.leader && !v.away && !['soldado', 'maestro', 'curandero', 'bombero'].includes(v.oficio)).sort((a, b) => (b.edu || 0) - (a.edu || 0)).slice(0, 2);
   for (const v of who) v.oficio = o;
   (g.staffKeep ||= {})[o] = yearT + DAY_LEN * 6;
   return who.length ? `${who.length === 1 ? 'ponen a una persona más' : 'ponen a dos personas más'} de ${o === 'maestro' ? 'maestro' : o === 'curandero' ? 'médico' : 'bombero'}` : null;

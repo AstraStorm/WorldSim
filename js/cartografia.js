@@ -201,7 +201,7 @@ function chartCard(g){
   if (!hasPaper(g)) return `<div class="muted">Aún no conocen el papel: no tienen mapas, así que no se alejan de su tierra (ni por mar). Lo descubren con el ayuntamiento y madera de sobra, o aprendiéndolo de quien ya lo tiene al comerciar.</div>`;
   const im = chartImage(g), sk = g.cartoSkill || 0, prec = sk >= 6 ? 'muy precisos' : sk >= 3 ? 'bastante fieles' : sk >= 1 ? 'aproximados' : 'toscos';
   const exp = travelers.filter(t => t.kind === 'expedicion' && t.from === g.id);
-  const carto = villagers.filter(v => !v.dead && v.vid === g.id && v.oficio === 'cartógrafo').length;
+  const carto = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && v.oficio === 'cartógrafo').length;
   return `<div class="chart"><img src="${im.url}" alt="Mapa de ${esc(g.name)}"></div>
     <div class="chart-meta"><span>Conocen el <b>${Math.round(im.known * 100)} %</b> del mundo</span><span>Mapas ${prec}</span><span>${g.expeditions || 0} expediciones${exp.length ? ` · <b>${exp.length} en camino</b>` : ''}</span>${carto ? `<span>${carto} cartógrafo${carto > 1 ? 's' : ''}</span>` : ''}</div>
     <p class="muted chart-note">Así ven el mundo los de ${esc(g.name)}: lo que mejor conocen está nítido; lo lejano o poco visitado, borroso, torcido y a veces inventado. Solo navegan hacia costas que tienen dibujadas y solo conocen los pueblos lejanos que aparecen en su mapa: lo amplían sus cartógrafos (y los globos y aviones de reconocimiento).</p>`;

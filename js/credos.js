@@ -51,5 +51,5 @@ function creedMood(v, g, add){
     if (persecutesFaith(g)) add(-15, `le persiguen por rezar a ${v.creed.god}`);
     else if (hasLaw(g, 'libertad_religiosa')) add(5, `puede rezar a ${v.creed.god} en paz`);
     else add(-3, 'es de otra fe que la mayoría');
-  } else if (g.faith && pietyOf(v) > .6 && !hasLaw(g, 'libertad_religiosa') && villagers.some(u => !u.dead && u.vid === g.id && otherFaith(u, g) && (u.zeal || 0) > .6)) add(-4, 'le molestan los predicadores de otra fe');
+  } else if (g.faith && pietyOf(v) > .6 && !hasLaw(g, 'libertad_religiosa') && villagersOf(g.id).some(u => !u.dead && u.vid === g.id && otherFaith(u, g) && (u.zeal || 0) > .6)) add(-4, 'le molestan los predicadores de otra fe');
 }

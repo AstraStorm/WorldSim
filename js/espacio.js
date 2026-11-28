@@ -204,7 +204,7 @@ function rocketSuccess(R, g){
   else if (R.m === 'estacion') { g.station = true; notify(`¡${g.name} monta su estación espacial en órbita! Sus sabios investigarán más deprisa`, at); }
   else if (R.m === 'hidroponia') { g.hydro = true; notify(`En la estación espacial de ${g.name} prueban los cultivos hidropónicos: en casa, los campos darán más`, at); }
   else if (R.m === 'defensa') { g.shield = true; notify(`${g.name} completa su red de defensa planetaria: sus satélites desviarán los meteoritos`, at); }
-  else if (R.m === 'luna' || R.m === 'marte') { const go = villagers.filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && !v.away && v !== g.leader).slice(0, 6); for (const v of go) { releaseTask(v); v.dead = 'espacio'; v.away = true; } g[R.m === 'luna' ? 'moon' : 'mars'] = (g[R.m === 'luna' ? 'moon' : 'mars'] || 0) + go.length; notify(`¡${go.length} colonos de ${g.name} llegan a ${R.m === 'luna' ? 'la Luna' : 'Marte'}! La humanidad ya vive fuera de su mundo`, at); }
+  else if (R.m === 'luna' || R.m === 'marte') { const go = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && !v.away && v !== g.leader).slice(0, 6); for (const v of go) { releaseTask(v); v.dead = 'espacio'; v.away = true; } g[R.m === 'luna' ? 'moon' : 'mars'] = (g[R.m === 'luna' ? 'moon' : 'mars'] || 0) + go.length; notify(`¡${go.length} colonos de ${g.name} llegan a ${R.m === 'luna' ? 'la Luna' : 'Marte'}! La humanidad ya vive fuera de su mundo`, at); }
 }
 // Efectos de lo conseguido: satélites (más conectividad), estación (más ciencia), hidroponía (más comida), defensa (meteoritos)
 { const base = research; research = function(g, pts){ const n = nationOf(g); return base.call(this, g, pts * (n.station ? 1.25 : 1)); }; }

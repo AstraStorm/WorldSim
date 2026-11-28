@@ -242,18 +242,18 @@ function drawWeather(t){
     vctx.globalAlpha = .18 * c.alpha; vctx.drawImage(c.shadow, Math.round(c.x), Math.round(c.y));
   }
   if (!reduceMotion) for (const c of clouds) {
-    if (c.type === 'normal' || c.alpha < .3 || c.precip < .05 || c.x + c.x1 < x0 || c.x + c.x0 > x1) continue;
+    if (c.type === 'normal' || c.alpha < .3 || c.precip < .05 || c.x + c.x1 < x0 || c.x + c.x0 > x1 || c.y + c.h < y0 || c.y - LIFT > y1) continue; // (fuera de la vista, tampoco)
     // La lluvia cae solo bajo el cuerpo de la nube, desde su borde inferior hasta su sombra
     const cw0 = c.x1 - c.x0, left = c.x + c.x0 + cw0 * .12, width = cw0 * .76;
     const top = c.y - LIFT + c.y1 - 2, span = LIFT + c.h * .6 - c.y1 + 2;
     // De lejos las gotas miden menos de un píxel de pantalla: se pintan menos (se nota igual que llueve)
-    const n = Math.round(width * c.h / (c.type === 'storm' ? 14 : 24) * c.precip * Math.min(1, zoom < 1 ? zoom * .6 : .25 + zoom * .5));
+    const farW = zoom < WAVE_ZOOM, n = Math.round(width * c.h / (c.type === 'storm' ? 14 : 24) * c.precip * Math.min(1, farW ? zoom * .2 : zoom < 1 ? zoom * .6 : .25 + zoom * .5)); // (muy de lejos, un tercio de gotas, más gruesas: se ve igual de lluvioso)
     vctx.globalAlpha = c.alpha;
     if (c.snow) {
       vctx.fillStyle = 'rgba(255,255,255,.9)'; vctx.beginPath(); // (todas las gotas en un solo trazado: miles de fillRect sueltos costaban mucho)
       for (let d = 0; d < n * .8; d++) {
         const ph = (ts * (.25 + h2(d, 3, 31) * .2) + h2(d, 7, 32)) % 1;
-        vctx.rect(Math.round(left + h2(d, 1, 33) * width + Math.sin(ts * 2 + d) * 2), Math.round(top + ph * span), 1, 1);
+        vctx.rect(Math.round(left + h2(d, 1, 33) * width + Math.sin(ts * 2 + d) * 2), Math.round(top + ph * span), farW ? 2 : 1, farW ? 2 : 1);
       }
       vctx.fill();
     } else {
@@ -263,8 +263,8 @@ function drawWeather(t){
       for (let d = 0; d < n; d++) {
         const ph = (ts * (sp + h2(d, 3, 31)) + h2(d, 7, 32)) % 1, x = left + h2(d, 1, 33) * width + slant * ph * span * .25;
         if (ph > .94) { vctx.rect(Math.round(x) - 1, Math.round(top + span), 3, 1); continue; } // salpicadura
-        vctx.rect(Math.round(x), Math.round(top + ph * span), 1, len);
-        if (Math.abs(slant) > 1.2) vctx.rect(Math.round(x + Math.sign(slant)), Math.round(top + ph * span) + len, 1, 1);
+        vctx.rect(Math.round(x), Math.round(top + ph * span), farW ? 2 : 1, farW ? len * 1.5 : len);
+        if (!farW && Math.abs(slant) > 1.2) vctx.rect(Math.round(x + Math.sign(slant)), Math.round(top + ph * span) + len, 1, 1);
       }
       vctx.fill();
     }

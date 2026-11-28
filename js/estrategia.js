@@ -242,12 +242,14 @@ function centralPlan(g, kind){ {
 // · Si los atacantes ocupan el centro de un pueblo y hay pocos defensores armados, se va conquistando: una barra
 //   «Conquistando N %» sobre el pueblo, que sube mientras dominan y baja si resisten; al 100 %, el pueblo cae
 function conquestTick(dt){
+  let asl = null; // (los que van al asalto, una vez: antes se repasaba a todo el mundo por cada pueblo en guerra)
   for (const r of rels.values()) {
     if (!r.war) continue; const att = villageById(r.war.att), def = villageById(r.war.def); if (!att || !def) continue;
     for (const eg of villages.filter(o => popOf(o) && nationOf(o) === nationOf(def))) {
       const cx = eg.fx * T, cy = eg.fy * T, R = 9 * T;
-      const atk = villagers.filter(v => !v.dead && !v.away && v.task && v.task.k === 'asalto' && v.task.enemy === eg.id && Math.hypot(v.x - cx, v.y - cy) < R).length;
-      const dfn = villagers.filter(v => !v.dead && !v.away && v.vid === eg.id && v.weapon && Math.hypot(v.x - cx, v.y - cy) < R * 1.4).length;
+      asl ||= villagers.filter(v => !v.dead && !v.away && v.task && v.task.k === 'asalto');
+      const atk = asl.filter(v => v.task && v.task.enemy === eg.id && Math.hypot(v.x - cx, v.y - cy) < R).length;
+      const dfn = villagersOf(eg.id).filter(v => !v.dead && !v.away && v.vid === eg.id && v.weapon && Math.hypot(v.x - cx, v.y - cy) < R * 1.4).length;
       const S = (r.war.siege ||= {}), p = S[eg.id] || 0;
       if (atk > 0 && atk > dfn) S[eg.id] = Math.min(100, p + dt * (atk - dfn) * 2.2);
       else if (p > 0) S[eg.id] = Math.max(0, p - dt * (2 + dfn));

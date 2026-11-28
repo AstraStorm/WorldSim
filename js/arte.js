@@ -9,7 +9,7 @@ const ART = { img:null, ready:false, cache:new Map() };
   if (typeof ART_MAP === 'undefined') return;
   const im = new Image();
   im.onload = () => { ART.img = im; ART.ready = true; ART.cache.clear(); if (typeof world !== 'undefined' && world && typeof composeRegion === 'function') composeRegion(0, 0, W - 1, H - 1); };
-  im.src = 'arte/atlas.png?v=202611281645';
+  im.src = 'arte/atlas.png?v=202611282317';
 })();
 const ART_DECID = new Set(['oak:forest', 'birch:birch', 'willow:swamp', 'willow:moss', 'acacia:dry', 'acacia:sunset', 'oak:cherry', 'pine:autumn']);
 const ART_EVER = new Set(['pine:pine', 'pine:snow', 'pine:blue', 'ancient:elder', 'ancient:mangrove', 'ancient:life', 'ancient:baobab']);
@@ -104,6 +104,7 @@ function drawArtFlames(t){
     const m = ART_MAP[o.key], fl = m[5], left = (i % W) * T + 2 + (o.ox || 0) - m[4], top = ((i / W) | 0) * T + 3 + (o.oy || 0) - m[3] + 1;
     if (left > x1 || left + m[2] < x0 || top > y1 || top + m[3] < y0) continue;
     const fx = left + fl[0], fy = top + fl[1], fw = fl[2], fh = fl[3], forge = o.key.startsWith('forge');
+    if (zoom < WAVE_ZOOM) { vctx.fillStyle = forge ? '#ff8a2a' : '#ff9a30'; vctx.fillRect(fx, fy, fw, fh); continue; } // (de lejos, la mancha de luz: píxel a píxel no se ve)
     if (forge) { // la boca del horno, que brilla y parpadea
       for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) { const f = Math.sin(t / 90 + xx * 1.7 + yy * 2.3 + i) * .5 + .5; vctx.fillStyle = f > .66 ? '#ffd860' : f > .3 ? '#ff8a2a' : '#c8401a'; vctx.fillRect(fx + xx, fy + yy, 1, 1); }
       continue;

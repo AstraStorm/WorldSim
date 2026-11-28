@@ -208,7 +208,15 @@ function clearSite(g, x0, y0, x1, y1){
 // Entre unos cuantos solares posibles, el que tiene el camino más corto (sin ríos por medio, a poder ser)
 // (rendimiento) si el pueblo no tiene sitio para eso, no se vuelve a buscar en un rato: cada búsqueda fallida costaba hasta 100 ms
 const noSite = new WeakMap();
+// (y como mucho unos ms de búsquedas de solar por paso: al amanecer, cientos deciden a la vez ponerse a construir; quien
+// se pasa del presupuesto espera unas décimas, sin dar el trabajo por imposible: siteDeferred)
+let siteStepT = -1, siteStepMs = 0, siteDeferred = false; const SITE_STEP_MS = 8;
 function bestSite(v, g, kind){
+  if (siteStepT !== yearT) { siteStepT = yearT; siteStepMs = 0; }
+  if (siteStepMs > SITE_STEP_MS && v !== follow) { siteDeferred = true; return null; }
+  const t0 = performance.now(); try { return bestSite0(v, g, kind); } finally { siteStepMs += performance.now() - t0; }
+}
+function bestSite0(v, g, kind){
   const ns = noSite.get(g); if (ns && ns[kind] > yearT) return null;
   let best = null, bl = Infinity; const seen = new Set(), t0 = performance.now();
   for (let k = 0; k < 4; k++) {
@@ -252,12 +260,16 @@ function buildingClash(x, y, kind, skip){
   if (typeof GRID_KINDS === 'undefined' || GRID_KINDS.has(kind)) { const P = plannedWalls(); if (P.size) for (let yy = y - hh; yy <= y + 1; yy++) for (let xx = x - hw; xx <= x + hw; xx++) if (P.has(yy * W + xx)) return true; } // ni sobre el trazado de una muralla aún por hacer (si no, la muralla queda a trozos)
   for (const o of villages) { const R = o.reserve; if (R && R.until > yearT && R.kind !== kind && hit(R.x, R.y, KIND_DIMS[R.kind] || [4, 6])) return true; } // el solar que se despejó para otro edificio (urbanismo.js) // ni dentro de una plaza, la plaza sagrada o el mercado (la puerta sí puede dar a ellas)
   if (wallSet.size) for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - hw; xx <= x + hw; xx++) if (wallSet.has(yy * W + xx)) return true; // ni encima de la muralla // ni encima de un cercado ni de una arboleda o bayal
-  for (const v of villagers) {
-    const t = v.task; if (!t || t.i == null || t.i === skip) continue;
-    const k = TASK_KIND[t.k] || (t.k === 'trabajando' ? TASK_KIND[t.job] : null);
-    if (k && hit(t.i % W, (t.i / W) | 0, KIND_DIMS[k])) return true;
-  }
+  for (const [i, k] of taskSites()) if (i !== skip && hit(i % W, (i / W) | 0, KIND_DIMS[k])) return true; // (lo que alguien va a levantar)
   return false;
+}
+// Solares de las obras que alguien tiene entre manos: se rehacen cuando alguien recibe tarea (busyGen) o avanza el paso
+let tsC = null, tsT = -1, tsG = -1, tsA = null;
+function taskSites(){
+  if (tsC && tsT === yearT && tsG === busyGen && tsA === villagers) return tsC;
+  tsT = yearT; tsG = busyGen; tsA = villagers; tsC = [];
+  for (const v of villagers) { const t = v.task; if (!t || t.i == null) continue; const k = TASK_KIND[t.k] || (t.k === 'trabajando' ? TASK_KIND[t.job] : null); if (k) tsC.push([t.i, k]); }
+  return tsC;
 }
 function planSite(g, kind){
   const [hw, hh] = kind === 'molino' ? [4, 8] : kind === 'pozo' ? [2, 4] : kind === 'ayuntamiento' ? [5, 7] : kind === 'templo' ? [4, 7] : kind === 'mercado' ? [4, 4] : kind === 'catedral' ? [6, 13] : [4, 6];
@@ -629,7 +641,8 @@ function paintBridges(part){
 }
 function drawBoat(x, y, d, now, rowing, s){
   const bob = Math.round(Math.sin(now / 400 + x) * .5), by = y + bob;
-  if (rowing) { vctx.fillStyle = 'rgba(235,248,255,.55)'; for (let k = 0; k < 6; k++) vctx.fillRect(x - d * (15 + k * 3), by - 1 + ((Math.floor(now / 150) + k) % 2) - (k > 2 ? 0 : 1), 3, 1); } // estela
+  const farB = zoom < WAVE_ZOOM; // (de lejos, sin estela, cuadernas ni remo punto a punto)
+  if (rowing && !farB) { vctx.fillStyle = 'rgba(235,248,255,.55)'; for (let k = 0; k < 6; k++) vctx.fillRect(x - d * (15 + k * 3), by - 1 + ((Math.floor(now / 150) + k) % 2) - (k > 2 ? 0 : 1), 3, 1); } // estela
   vctx.fillStyle = 'rgba(0,0,0,.22)'; vctx.fillRect(x - 11, by + 1, 23, 1);                                         // sombra en el agua
   vctx.fillStyle = 'rgba(225,242,255,.45)'; vctx.fillRect(x - 14, by, 29, 1);                                       // espuma en la línea de flotación
   const sx = x - d * 2;
@@ -647,9 +660,9 @@ function drawBoat(x, y, d, now, rowing, s){
   vctx.fillStyle = '#7a5030'; vctx.fillRect(x - 11, by - 3, 23, 1);
   vctx.fillStyle = '#5e3c20'; vctx.fillRect(x - 10, by - 2, 21, 1);
   vctx.fillStyle = '#4a2e18'; vctx.fillRect(x - 8, by - 1, 17, 1);
-  vctx.fillStyle = '#6a4426'; for (let k = -8; k <= 8; k += 4) vctx.fillRect(x + k, by - 4, 1, 2);                  // cuadernas
+  vctx.fillStyle = '#6a4426'; if (!farB) for (let k = -8; k <= 8; k += 4) vctx.fillRect(x + k, by - 4, 1, 2);                  // cuadernas
   vctx.fillStyle = '#3a2414'; vctx.fillRect(x + d * 12, by - 8, 2, 3); vctx.fillRect(x + d * 13, by - 9, 1, 1); vctx.fillRect(x - d * 13, by - 6, 1, 2); // proa alzada y popa
-  if (s) { // el remo, de las manos al agua, por delante del casco
+  if (s && !farB) { // el remo, de las manos al agua, por delante del casco
     const ph = rowing ? Math.sin(now / 220) : -.3, hx = sx + d, hy = by - 9, ex = Math.round(sx - d * (7 + ph * 4)), ey = by + 1;
     vctx.fillStyle = '#d8b07a'; for (let k = 0; k <= 10; k++) vctx.fillRect(Math.round(hx + (ex - hx) * k / 10), Math.round(hy + (ey - hy) * k / 10), 1, 1);
     vctx.fillStyle = '#9a7448'; vctx.fillRect(ex - 1, ey, 3, 1); // la pala, en el agua
@@ -915,6 +928,12 @@ function drawNight(){
   const k = darkness(); if (k <= .01) return;
   const [x0, y0, x1, y1] = visibleRect();
   vctx.fillStyle = `rgba(12,18,46,${k})`; vctx.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  // De lejos, las luces van en una capa aparte que se rehace al ritmo de la capa de fondo (vista.js) y se suma igual
+  const farG = zoom < WAVE_ZOOM && !window.FAR_OFF && farLayer.k, GL = nightGlowLayer, mainCtx = vctx;
+  if (farG && GL.k === farLayer.k && GL.t === farLayer.t && Math.abs(GL.dk - k) < .02) { const m = vctx.getTransform(); vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.globalCompositeOperation = 'lighter'; vctx.drawImage(GL.cv, 0, 0); vctx.globalCompositeOperation = 'source-over'; vctx.setTransform(m); return; }
+  if (farG) { if (GL.cv.width !== view.width || GL.cv.height !== view.height) { GL.cv.width = view.width; GL.cv.height = view.height; } GL.k = farLayer.k; GL.t = farLayer.t; GL.dk = k;
+    const m = vctx.getTransform(); GL.x.setTransform(1, 0, 0, 1, 0, 0); GL.x.clearRect(0, 0, GL.cv.width, GL.cv.height); GL.x.setTransform(m); vctx = GL.x; }
+  try {
   vctx.globalCompositeOperation = 'lighter';
   // (rendimiento) cada luz es un dibujo de degradado ya hecho (por color y radio) que se pinta con su intensidad, en vez de un
   // degradado nuevo por luz y fotograma; las que no se ven, ni eso
@@ -929,7 +948,7 @@ function drawNight(){
     for (const h of [...housesOf(g), ...(g.hall != null && world.objs[g.hall] ? [g.hall] : [])]) {
       const hx = (h % W) * T + 2, hy = ((h / W) | 0) * T - 6;
       glow(hx, hy, 11, k * .8, '255,200,110');
-      if (sleepers.has(h) && (Math.floor(performance.now() / 700) + h) % 3 === 0) { // zzz
+      if (!farG && sleepers.has(h) && (Math.floor(performance.now() / 700) + h) % 3 === 0) { // zzz (de lejos no se distingue)
         vctx.globalCompositeOperation = 'source-over'; vctx.fillStyle = 'rgba(230,235,255,.85)';
         const zy = hy - 22 - (performance.now() / 120 % 6); vctx.fillRect(hx + 6, zy, 3, 1); vctx.fillRect(hx + 7, zy + 1, 1, 1); vctx.fillRect(hx + 6, zy + 2, 3, 1);
         vctx.globalCompositeOperation = 'lighter';
@@ -938,7 +957,9 @@ function drawNight(){
   }
   nightLights(glow, k); // farolillos y luciérnagas (ambiente.js)
   vctx.globalCompositeOperation = 'source-over';
+  } finally { if (vctx !== mainCtx) { vctx.globalCompositeOperation = 'source-over'; vctx = mainCtx; const m = vctx.getTransform(); vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.globalCompositeOperation = 'lighter'; vctx.drawImage(nightGlowLayer.cv, 0, 0); vctx.globalCompositeOperation = 'source-over'; vctx.setTransform(m); } }
 }
+const nightGlowLayer = { cv:document.createElement('canvas'), x:null, k:'', t:-1, dk:-1 }; nightGlowLayer.x = nightGlowLayer.cv.getContext('2d');
 // Casa donde duerme cada uno: la suya si sigue en pie; si no, la que tenga sitio (4 por casa)
 function homeOf(v, g){
   if (housingOn(g)) return homeMarket(v, g); // con dueños y alquileres (vivienda.js)
@@ -946,7 +967,7 @@ function homeOf(v, g){
   if (ageOf(v) < ADULT_H) return kidHome(v, hs); // los niños, con sus padres (vivienda.js)
   if (v.home != null && hs.includes(v.home)) return v.home;
   v.home = null;
-  for (const h of hs) if (villagers.filter(u => !u.dead && u.home === h).length < houseRoom(h)) { v.home = h; break; }
+  for (const h of hs) if (residentsOf(h).length < houseRoom(h)) { v.home = h; resMoved(v); break; }
   bringKids(v, hs);
   return v.home;
 }
@@ -956,7 +977,7 @@ const OFICIOS = { sabio:['investigar', 'universidad'], curandero:['curar'], sold
   'recolector':['bayas'], 'bombero':['apagar', 'quema'], 'comerciante':['comerciar', 'mercado', 'banco'], 'pastor':['capturar', 'cercar', 'matanza'], 'sacerdote':['orar', 'altar', 'templo', 'monumento', 'ofrenda', 'sacrificio', 'catedral'] };
 const OFICIO_MIX = { mensajero:.02, sabio:.03, maestro:.04, 'cartógrafo':.03, curandero:.04, soldado:.08, ingeniero:.04, mercader:.05, agricultor:.22, 'leñador':.16, constructor:.16, recolector:.1, pescador:.1, cazador:.1, cantero:.08, pastor:.08, sacerdote:.04, comerciante:.05, bombero:.03 };
 function pickOficio(g){
-  const ps = villagers.filter(u => !u.dead && u.vid === g.id && u.oficio), n = ps.length + 1;
+  const ps = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.oficio), n = ps.length + 1;
   let best = 'recolector', bd = -Infinity;
   for (const [o, w] of Object.entries(OFICIO_MIX)) { if (!oficioOk(g, o) || (o === 'cartógrafo' && !hasPaper(g)) || (o === 'soldado' && !hasBarracks(g)) || (o === 'ingeniero' && !hasBarracks(g) && !hasForge(g)) || (o === 'mercader' && g.market == null)) continue; const d = w * n - ps.filter(u => u.oficio === o).length + Math.random() * .3; if (d > bd) { bd = d; best = o; } }
   return best;
@@ -1156,7 +1177,10 @@ function flagCloth(f, w, h){
   return c;
 }
 function drawFlag(f, x, y, w, h, px, t){
+  const m = vctx.getTransform(), rot = m.b || m.c, sc = Math.abs(m.a) / (window.devicePixelRatio || 1), sx = m.a * x + m.e, sy = m.d * y + m.f, VW = view.width, VH = view.height;
+  if (!rot && (sx > VW + 20 || sy > VH + 20 || sx + w * px * m.a < -20 || sy + h * px * m.d < -20)) return; // (fuera de la vista)
   const c = flagCloth(f, w, h), smooth = vctx.imageSmoothingEnabled; vctx.imageSmoothingEnabled = false;
+  if (sc * px < 1.5) { vctx.drawImage(c, 0, 0, w, h, x, y, w * px, h * px); vctx.imageSmoothingEnabled = smooth; return; } // (de lejos, el ondear no se ve: de una vez, no columna a columna)
   for (let i = 0; i < w; i++) {
     const off = t != null ? Math.round(Math.sin(t / 260 - i * .7) * .7 * i / w) * px : 0;
     vctx.drawImage(c, i, 0, 1, h, x + i * px, y + off, px, h * px);
@@ -1177,7 +1201,7 @@ const coinPl = g => g.coin + (/[aeiou]$/.test(g.coin) ? 's' : 'es');
 const BARTER = ['madera', 'comida', 'piedra', 'pieles', 'cestas', 'vasijas', 'lana', 'herramientas', 'telas'];
 function econLine(g){
   if (g.market == null || !world.objs[g.market]) return '';
-  const ps = villagers.filter(v => !v.dead && v.vid === g.id), money = ps.reduce((a, v) => a + (v.money || 0), 0);
+  const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id), money = ps.reduce((a, v) => a + (v.money || 0), 0);
   return g.coin ? `<br>Moneda: el ${g.coin} · ${money} ${coinPl(g)} en manos de la gente · ${g.trades || 0} tratos` : `<br>Economía de trueque · ${g.trades || 0} intercambios`;
 }
 // ---- Daño: el que recibe un golpe parpadea en rojo, recula un poco y saltan unas gotas ----
@@ -1224,6 +1248,7 @@ function drawTorches(g, t){
   for (const tc of torchesOf(g)) {
     const px = (tc.i % W) * T + 2, py = ((tc.i / W) | 0) * T + 4;
     if (px < x0 - 6 || px > x1 + 6 || py < y0 - 12 || py > y1 + 4) continue;
+    if (zoom < WAVE_ZOOM) { vctx.fillStyle = tc.lit ? '#ffb050' : '#4a3a28'; vctx.fillRect(px - 1, py - 9, 2, 9); continue; } // (de lejos, una rayita: el detalle no se ve)
     vctx.fillStyle = 'rgba(0,0,0,.25)'; vctx.fillRect(px - 1, py, 3, 1);
     const ta = artFrame(tc.lit ? 'antorcha:encendida' : 'antorcha:apagada'), lantern = g.hall != null && popOf(g) >= 20; // pueblo ya crecido: farolas de vela en vez de antorchas
     if (lantern) { vctx.fillStyle = '#2a2018'; vctx.fillRect(px, py - 9, 1, 10); vctx.fillRect(px - 1, py - 14, 3, 1); vctx.fillStyle = '#3a3028'; vctx.fillRect(px - 2, py - 13, 5, 5); vctx.fillStyle = tc.lit ? '#ffd890' : '#5a5448'; vctx.fillRect(px - 1, py - 12, 3, 3); if (tc.lit) { vctx.fillStyle = '#fff4c0'; vctx.fillRect(px, py - 11 - (Math.floor(t / 300 + tc.i) % 2), 1, 1); } } // el farol: poste, caja de cristal y la vela
@@ -1244,7 +1269,7 @@ function techsOf(g){
   if ([...farmMap.values()].some(f => f.vid === g.id)) t.push('Agricultura');
   if (g.pen) t.push('Ganadería');
   if (g.rods) t.push('Caña de pescar');
-  if (villagers.some(v => !v.dead && v.vid === g.id && v.weapon)) t.push('Lanzas y arcos');
+  if (villagersOf(g.id).some(v => !v.dead && v.vid === g.id && v.weapon)) t.push('Lanzas y arcos');
   if (k.pozo) t.push('Pozos'); if (k.molino) t.push('Molinos'); if (k.cantera) t.push('Canteras'); if (k.puente) t.push('Puentes');
   if (k.barca) t.push('Barcas'); if (k.montar) t.push('Equitación y carros'); if (k.antorchas) t.push('Antorchas'); if (k.bomberos) t.push('Cubos contra el fuego'); if (g.ctrlBurns) t.push('Quemas controladas');
   if (g.market != null) t.push('Comercio'); if (g.coin) t.push('Moneda'); if (hasBank(g)) t.push('Banca'); if (k.mineria) t.push('Minería'); if (hasForge(g)) t.push('Herrería'); if (hasHosp(g)) t.push('Hospital'); if (hasSchool(g)) t.push('Escuela'); if (hasCathedral(g)) t.push(OBJ[world.objs[g.cathedral].key][0]); if (hasPaper(g)) t.push('Papel y mapas'); if (hasTavern(g)) t.push('Taberna'); if (hasTheater(g)) t.push('Teatro'); if (hasColiseum(g)) t.push('Coliseo'); if (g.track) t.push('Pista de atletismo'); if (hasBarracks(g)) t.push('Cuartel'); if (g.siegeMsg) t.push('Asedio'); if (hasLonja(g)) t.push('Lonja'); if (g.cemetery) t.push('Cementerio'); if (k.acequias) t.push('Acequias'); if (g.grove) t.push('Arboledas'); if (g.berryPlot) t.push('Bayales'); if (g.jarMsg) t.push('Cántaros');
@@ -1432,7 +1457,7 @@ function renderVillageCard(force){
   const el = $('vcard'), g = villageById(cardVid);
   if (!g || !popOf(g)) { el.hidden = true; cardVid = 0; return; }
   el.hidden = false;
-  const n = nationOf(g), ps = villagers.filter(v => !v.dead && v.vid === g.id), kids = ps.filter(v => ageOf(v) < ADULT_H).length, old = ps.filter(v => ageOf(v) > v.life * .8).length;
+  const n = nationOf(g), ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id), kids = ps.filter(v => ageOf(v) < ADULT_H).length, old = ps.filter(v => ageOf(v) > v.life * .8).length;
   const moods = ps.map(v => moodOf(v).score), avgMood = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : 50;
   const reg = regimeOf(g), al = allianceOf(g), cap = capOf(g), anger = Math.round(g.anger || 0);
   const provinces = villages.filter(o => o !== g && popOf(o) && o.nation === g.id);
@@ -1587,7 +1612,7 @@ function riteFx(g, x, y, big){
 const shapeTxt = s0 => s0 === 'filas' ? 'filas' : ['aspa', 'espiral', 'estrella', 'media luna'].includes(s0) ? `una ${s0}` : `un ${s0}`;
 function startRitual(g, why){
   const sp = g.holy ? [g.holy.cx * T + 2, (g.holy.cy + 1) * T + 3] : altarSpot(g) || fireSpot({}, g), cx = sp[0], cy = sp[1] - (!g.holy && altarSpot(g) ? 6 : 0);
-  const people = villagers.filter(u => !u.dead && u.vid === g.id && (yearT - u.born) / YEAR >= ADULT_H && !u.sleep && !u.away && !u.boat && !u.mount && !u.foe && !(u.task && ['apagar', 'sacrificio', 'asalto', 'protesta', 'reprimir', 'detenido', 'votar'].includes(u.task.k)) && u.food > .2 && u.water > .2);
+  const people = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && (yearT - u.born) / YEAR >= ADULT_H && !u.sleep && !u.away && !u.boat && !u.mount && !u.foe && !(u.task && ['apagar', 'sacrificio', 'asalto', 'protesta', 'reprimir', 'detenido', 'votar'].includes(u.task.k)) && u.food > .2 && u.water > .2);
   if (people.length < 3) return;
   const n = Math.min(14, people.length), until = yearT + 30;
   g.faith.shape ||= RITUAL_SHAPES[Math.floor(Math.random() * RITUAL_SHAPES.length)];
@@ -1658,7 +1683,7 @@ const relKey = (a, b) => a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id;
 const relOf = (a, b) => { const k = relKey(a, b); let r = rels.get(k); if (!r) rels.set(k, r = { v:0, known:false, reason:'' }); return r; };
 const REASON_TXT = { 'guerra civil':'la guerra civil', alianza:'defender a sus aliados', 'religión':'la religión', raza:'ser de otro pueblo', territorio:'el territorio', recursos:'los recursos', rencor:'viejas ofensas', mercancias:'hacerse con sus mercancías', habladurias:'lo que se dice en la calle' };
 const relWord = r => r.war ? 'en guerra' : r.v >= 40 ? 'aliados' : r.v >= 15 ? 'amigos' : r.v > -15 ? 'neutrales' : r.v > -45 ? 'tensos' : 'enemigos';
-const skinAvg = g => { const c = g.skinC; if (c && yearT - c.t < DAY_LEN / 2 && yearT >= c.t) return c.v; const ps = villagers.filter(v => !v.dead && v.vid === g.id); const v = ps.reduce((a, u) => a + Math.max(0, SKIN.indexOf(u.skin)), 0) / Math.max(1, ps.length); g.skinC = { t:yearT, v }; return v; }; // (una vez cada medio día: se preguntaba por cada pareja de pueblos)
+const skinAvg = g => { const c = g.skinC; if (c && yearT - c.t < DAY_LEN / 2 && yearT >= c.t) return c.v; const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id); const v = ps.reduce((a, u) => a + Math.max(0, SKIN.indexOf(u.skin)), 0) / Math.max(1, ps.length); g.skinC = { t:yearT, v }; return v; }; // (una vez cada medio día: se preguntaba por cada pareja de pueblos)
 function diploTick(){
   fairTick(); // la feria ambulante (fama.js)
   goldRushTick(); // ¿fiebre del oro? (civilizacion.js)
@@ -1709,14 +1734,14 @@ function diploTick(){
     const warAt = (hasLaw(a, 'ejercito') || hasLaw(b, 'ejercito') ? -45 : -58) - (hasLaw(a, 'paz') && hasLaw(b, 'paz') ? 25 : hasLaw(a, 'paz') || hasLaw(b, 'paz') ? 10 : 0);
     const warsOf = g => { let n = 0; for (const o of rels.values()) if (o.war && (o.war.att === g.id || o.war.def === g.id)) n++; return n; };
     if (!r.war && r.v < warAt && !(hasTreaty(r, 'fronteras') && (r.reason || 'territorio') === 'territorio' && r.v > -85) && (!(hasTreaty(r, 'noagresion') || hasTreaty(r, 'paz')) || r.v < -85) && warsOf(a) + warsOf(b) === 0 && popOf(a) >= 28 && popOf(b) >= 28 && yearT > DAY_LEN * 12 && yearT - (r.peaceT ?? -1e9) > DAY_LEN * 8) { // tras una paz, una tregua larga
-      const armed = g => villagers.filter(v => !v.dead && v.vid === g.id && v.weapon).length;
+      const armed = g => villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && v.weapon).length;
       let att = armed(a) + popOf(a) * .3 >= armed(b) + popOf(b) * .3 ? a : b, def = att === a ? b : a;
       if (!warReachC(r, att, def)) { if (warReachC(r, def, att)) [att, def] = [def, att]; } // (ataca el que puede llegar)
       if (typeof isPlayerG === 'function' && isPlayerG(att)) [att, def] = [def, att]; // (tu nación no declara guerras sola: eso lo decides tú; si acaso, te la declaran)
       if (warReachC(r, att, def)) {
       r.war = { att:att.id, def:def.id, reason:r.reason || 'territorio', start:yearT, raidT:yearT - 40, dead:0 }; breakTreaties(att, def, r); mutualDefense(att, def); warCamp(att, def, r); // (tratados.js, guerra.js)
       att.danger = def.danger = 120;
-      const sol = g0 => villagers.filter(v => !v.dead && v.vid === g0.id && v.weapon).length;
+      const sol = g0 => villagersOf(g0.id).filter(v => !v.dead && v.vid === g0.id && v.weapon).length;
       notify(`¡${att.name} declara la guerra a ${def.name}! Motivo: ${REASON_TXT[r.war.reason] || 'el territorio'}. ${att.name} tiene ${sol(att)} soldados y ${popOf(att)} habitantes; ${def.name}, ${sol(def)} soldados y ${popOf(def)} habitantes`, { x:def.fx * T, y:def.fy * T });
       sendNews(att, `${att.name} ha declarado la guerra a ${def.name}`);
       if (r.war.reason === 'mercancias' && r.wantGood && GOODS[r.wantGood]) { const needy = (villageById(r.war.att).lacks || []).includes(r.wantGood) ? att : def; notify(`Es una guerra por ${GOODS[r.wantGood].txt}: a ${needy.name} le falta y ${needy === att ? def.name : att.name} la tiene de sobra sin vendérsela`, { x:def.fx * T, y:def.fy * T }); }
@@ -1757,7 +1782,7 @@ function becomeIndependent(g){
   g.nation = g.id; g.unrest = 0;
   if (!g.flag) { g.flag = makeFlag(g); g.flagUrl = flagDataUrl(g.flag); }
   if (!g.regime) { g.regime = 'tribu'; g.regimeT = yearT; }
-  if (!g.leader || g.leader.dead || g.leader.vid !== g.id) { const c = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H).sort((a, b) => a.born - b.born)[0]; if (c) g.leader = c; }
+  if (!g.leader || g.leader.dead || g.leader.vid !== g.id) { const c = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H).sort((a, b) => a.born - b.born)[0]; if (c) g.leader = c; }
   if (typeof buildZones === 'function') buildZones();
 }
 function conquer(cap, eg, r){
@@ -1847,7 +1872,7 @@ function arriveFleet(t, from, to){
     t.crewOff = true; return;
   }
   // Saqueo costero: si la orilla está defendida por arqueros, les cuesta caro
-  const archers = villagers.filter(u => !u.dead && u.vid === to.id && isRanged(u.weapon) && Math.hypot(u.x - t.x, u.y - t.y) < 120).length;
+  const archers = villagersOf(to.id).filter(u => !u.dead && u.vid === to.id && isRanged(u.weapon) && Math.hypot(u.x - t.x, u.y - t.y) < 120).length;
   if (archers >= crew.length) {
     const lost = crew.slice(0, Math.max(1, Math.floor(crew.length / 3))); for (const u of lost) { u.away = false; killVillager(u, 'guerra'); }
     r.war.dead += lost.length; for (const _ of lost) warLoss(r, from); notify(`Los arqueros de ${to.name} rechazan desde la orilla a los barcos de ${from.name}: ${lost.length} muertos`, { x:t.x, y:t.y });
@@ -1937,7 +1962,7 @@ function updateTravelers(dt){
         const und = langUnderstand(v, to); // si no se entienden, la visita sirve de poco
         if (t.kind === 'caravana') {
           const got = doTrade(from, to), sold = sellCargo(t, from, to); t.smuggle = false; loadCargo(t, to, from); // y de vuelta, lo que allí sobra y en casa se paga mejor (comercio.js) r.v = clamp(r.v + 4 * und, -100, 100); tradeTrip(from, to, r); shareCharts(from, to); spreadCoin(from, to);
-          const sickHome = villagers.find(u => !u.dead && u.vid === from.id && u.sick); if (sickHome && !hasLaw(to, 'cuarentena') && Math.random() < .3) { const tgt = villagers.find(u => !u.dead && u.vid === to.id && !u.sick); if (tgt) infect(tgt, sickHome.sick, to); } // la caravana trae la enfermedad
+          const sickHome = villagersOf(from.id).find(u => !u.dead && u.vid === from.id && u.sick); if (sickHome && !hasLaw(to, 'cuarentena') && Math.random() < .3) { const tgt = villagersOf(to.id).find(u => !u.dead && u.vid === to.id && !u.sick); if (tgt) infect(tgt, sickHome.sick, to); } // la caravana trae la enfermedad
           notify(`Una caravana de ${from.name} llega a ${to.name} ${t.sea ? 'por mar' : 'por tierra'}${sold}${got.length ? `: ${got.join(', ')}` : ''}`, { x:t.x, y:t.y });
         } else if (r.war) {
           if (yearT - r.war.start > DAY_LEN * 2 && Math.random() < (.2 + Math.min(.4, (yearT - r.war.start) / (DAY_LEN * 8))) * und) makePeace(from, to, r, `gracias a un diplomático de ${from.name}`);
@@ -2153,7 +2178,7 @@ function gearMsg(g, what){ const k = g.gearMsg ||= {}; if (k[what]) return; k[wh
 // El siguiente soldado al que equipar, y con qué (lo que se pueda pagar con lo que hay en el almacén)
 function gearNeed(g){
   const forge = hasForge(g), iron = g.iron || 0, wood = g.wood, hides = g.hides || 0;
-  const sol = villagers.filter(u => !u.dead && u.vid === g.id && u.weapon && !(u.task && u.task.k === 'asalto'));
+  const sol = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.weapon && !(u.task && u.task.k === 'asalto'));
   // Por rondas: primero mejores armas para todos, luego escudos, luego armaduras
   for (const u of sol) { if (forge && u.weapon === 'lanza' && iron >= 2 && wood >= 1) return [u, 'espada']; if (forge && u.weapon === 'arco' && iron >= 1 && wood >= 3) return [u, 'ballesta']; }
   for (const u of sol) if (!u.shield && !isRanged(u.weapon) && wood >= 5) return [u, 'escudo'];
@@ -2179,7 +2204,7 @@ function milLearn(g){
   if (towersOf(n).length && m.xp >= 3) learnT(g, 'torres');
   if (m.xp >= 4 || m.deaths >= 2) learnT(g, 'grupo');
   if ((n.know || {}).montar && m.xp >= 5) learnT(g, 'caballeria');
-  if (m.xp >= 6 && villagers.some(u => !u.dead && u.vid === n.id && u.weapon === 'arco')) learnT(g, 'distancia');
+  if (m.xp >= 6 && villagersOf(n.id).some(u => !u.dead && u.vid === n.id && u.weapon === 'arco')) learnT(g, 'distancia');
   if (m.xp >= 7 && (n.treesNear ?? 0) >= 12) learnT(g, 'bosque');
   if (m.xp >= 8 && m.deaths >= 2) learnT(g, 'escudos');
   if (m.xp >= 9) learnT(g, 'altura');
@@ -2205,7 +2230,7 @@ function defensePosts(def, att){
   return posts;
 }
 function warCard(g){
-  const m = nationOf(g).mil || { xp:0, t:{}, kills:0, deaths:0 }; if (!m.xp && !villagers.some(u => !u.dead && u.vid === g.id && u.weapon)) return '';
+  const m = nationOf(g).mil || { xp:0, t:{}, kills:0, deaths:0 }; if (!m.xp && !villagersOf(g.id).some(u => !u.dead && u.vid === g.id && u.weapon)) return '';
   const ts = Object.keys(m.t);
   const sol = villagers.filter(u => !u.dead && nationOf(villageById(u.vid) || {}) === nationOf(g) && u.weapon), cnt = k => sol.filter(k).length;
   const army = sol.length ? `<div class="chips" style="margin:4px 0">${[['lanzas', u => u.weapon === 'lanza'], ['espadas', u => u.weapon === 'espada'], ['arcos', u => u.weapon === 'arco'], ['ballestas', u => u.weapon === 'ballesta'], ['escudos', u => u.shield], ['armaduras de cuero', u => u.armor === 'cuero'], ['armaduras de hierro', u => u.armor === 'hierro']].map(([n, f]) => cnt(f) ? `<span>${cnt(f)} ${n}</span>` : '').join('')}</div>` : '';
@@ -2292,7 +2317,7 @@ function makeParties(g){
     g.regime = pickRegime(g, true); g.regimeT = yearT;
     const danger = (g.danger || 0) > 0;
     if (PARLIAMENT.includes(g.regime)) moreParties(g);
-    if (g.regime === 'teocracia' && g.faith) { const pr = villagers.filter(u => !u.dead && u.vid === g.id && (yearT - u.born) / YEAR >= ADULT_H).sort((x, y) => pietyOf(y) - pietyOf(x))[0]; if (pr) g.leader = pr; }
+    if (g.regime === 'teocracia' && g.faith) { const pr = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && (yearT - u.born) / YEAR >= ADULT_H).sort((x, y) => pietyOf(y) - pietyOf(x))[0]; if (pr) g.leader = pr; }
     const at = { x:g.fx * T, y:g.fy * T }, Ln = g.leader && !g.leader.dead ? g.leader.name : 'quien manda';
     notify({ democracia:`En ${g.name} deciden gobernarse con un parlamento de muchos partidos: nace una democracia parlamentaria`, republica:`En ${g.name} deciden gobernarse votando: nace una república`, monarquia:`${Ln} se corona ${g.leader && g.leader.sex === 'm' ? 'reina' : 'rey'} de ${g.name}: nace una monarquía`,
       teocracia:`En ${g.name} mandan los sacerdotes en nombre de ${g.faith ? g.faith.god : 'sus dioses'}: nace una teocracia`, dictadura:`${Ln} se hace con todo el poder en ${g.name}${danger ? ' ante el peligro' : ''}: nace una dictadura`,
@@ -2354,7 +2379,7 @@ function countVotes(cap){
     if (added.length) { q.laws = nl; const txt = `Tras perder en ${cap.name}, ${artP(q)} ${q.name} renueva su programa: deja ${outs.map(l => `«${LAW_TXT[l]}»`).join(' y ')} y propone ${added.map(l => `«${LAW_TXT[l]}»`).join(' y ')}`; lawLog(cap, txt); setTimeout(() => notify(txt, { x:cap.fx * T, y:cap.fy * T }), 600); }
   }
   // El líder: alguien de la capital con ideas parecidas a las del partido
-  const cands = villagers.filter(u => !u.dead && u.vid === cap.id && (yearT - u.born) / YEAR >= ADULT_H && (yearT - u.born) / YEAR < u.life * .85).sort((a, b) => Math.abs((a.ideo || 0) - p.ideo) - Math.abs((b.ideo || 0) - p.ideo));
+  const cands = villagersOf(cap.id).filter(u => !u.dead && u.vid === cap.id && (yearT - u.born) / YEAR >= ADULT_H && (yearT - u.born) / YEAR < u.life * .85).sort((a, b) => Math.abs((a.ideo || 0) - p.ideo) - Math.abs((b.ideo || 0) - p.ideo));
   if (cands.length) cap.leader = cands[0];
   cap.lastVote = ps.map((q, k) => `${q.name} ${Math.round(votes[k] / tot * 100)} %`).join(' · '); cap.voteRes = votes.map(x => Math.round(x / tot * 100));
   notify(`Elecciones en ${cap.name}: gana ${artP(p)} ${p.name} (${sideTxt(p)}, ${Math.round(votes[win] / tot * 100)} %)${coalTxt}${cap.leader ? `; ${cap.leader.name} pasa a mandar` : ''}${changed ? `. Nuevas leyes: ${p.laws.map(l => LAW_TXT[l]).join(', ')}` : ''}`, { x:cap.fx * T, y:cap.fy * T });
@@ -2572,7 +2597,7 @@ function drawProtestBanners(){
 // El gobierno responde: cede (república, tribu y a veces la monarquía) o reprime (dictaduras, a veces la monarquía)
 function respondProtest(g, who){
   const reg = regimeOf(g), cap = nationOf(g), at = { x:g.fx * T, y:g.fy * T };
-  const cops = villagers.filter(u => !u.dead && u.vid === g.id && u.weapon && !who.includes(u) && !u.away && !u.boat && !u.sleep && (yearT - u.born) / YEAR >= ADULT_H).slice(0, 5);
+  const cops = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.weapon && !who.includes(u) && !u.away && !u.boat && !u.sleep && (yearT - u.born) / YEAR >= ADULT_H).slice(0, 5);
   const hard = (tyranny(g) || hasLaw(g, 'orden') || (reg === 'monarquia' && Math.random() < .5) || (hasLaw(g, 'ejercito') && Math.random() < .3)) && (cops.length || reg === 'comunismo');
   if (!hard && tyranny(g)) { // un régimen duro sin soldados a mano: no puede pararlos y se tambalea
     g.anger = Math.min(100, g.anger + 10);
@@ -2644,7 +2669,7 @@ function startCoup(g, adults){
 function resolveCoup(g){
   const c = g.coup; g.coup = null;
   const plot = c.plot.filter(u => !u.dead && u.vid === g.id); for (const u of plot) if (u.task && u.task.k === 'golpe') u.task = null;
-  const gi = govIdeo(g), loyal = villagers.filter(u => !u.dead && u.vid === g.id && !plot.includes(u) && (yearT - u.born) / YEAR >= ADULT_H && Math.abs((u.ideo || 0) - gi) < .3);
+  const gi = govIdeo(g), loyal = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && !plot.includes(u) && (yearT - u.born) / YEAR >= ADULT_H && Math.abs((u.ideo || 0) - gi) < .3);
   const str = a => a.reduce((s, u) => s + (u.weapon ? 2 : .6), 0), at = { x:g.fx * T, y:g.fy * T };
   if (plot.length < 2 || str(plot) * (.7 + Math.random() * .7) < str(loyal.filter(u => u.weapon)) + loyal.length * .15 + 1) {
     const tried = coupTrial(g, plot); // justicia.js
@@ -2686,7 +2711,7 @@ function payWage(v, g, n){
 }
 const wageDay = v => { const g = villageById(v.vid), w = v.wage ?? v.dayPay ?? 0; return Math.round(w * (1 - (g && g.coin ? taxRateOf(g) : 0))); }; // sueldo neto de un día (tras impuestos; el de ayer, suavizado)
 function wageStats(g){
-  const ws = villagers.filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && v.wage != null).map(wageDay);
+  const ws = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && v.wage != null).map(wageDay);
   const avg = ws.length ? ws.reduce((a, b) => a + b, 0) / ws.length : 0, cost = costOfLiving(g);
   return { avg:Math.round(avg), cost, n:ws.length, low:ws.filter(w => w < cost).length };
 }
@@ -2841,7 +2866,7 @@ function allianceTick(){
     // Moneda común: cuando al menos dos tienen la suya, la cambian por una de todos
     if (!al.coin && coined.length >= 2 && yearT - al.born > DAY_LEN * .4) {
       al.coin = coinNameFor(coined[0]); const olds = coined.map(m => `al ${m.coin} de ${m.name}`), best = coined.map(coinType).sort((a, b) => COIN_TYPES[b].rank - COIN_TYPES[a].rank)[0], P = coined.reduce((s, m) => s + ecOf(m).P, 0) / coined.length;
-      for (const m of coined) { const k = P / ecOf(m).P; for (const v of villagers) if (!v.dead && v.vid === m.id) v.money = Math.round((v.money || 0) * k); m.coin = al.coin; m.coinType = best; ecOf(m).P = P; }
+      for (const m of coined) { const k = P / ecOf(m).P; for (const v of villagersOf(m.id)) if (!v.dead && v.vid === m.id) v.money = Math.round((v.money || 0) * k); m.coin = al.coin; m.coinType = best; ecOf(m).P = P; }
       notify(`${capFirst(artA(al))} ${al.name} (${al.abbr}) adopta una moneda común, el ${al.coin}, que sustituye ${olds.join(' y ')}`, { x:ms[0].fx * T, y:ms[0].fy * T });
     }
     if (al.coin) {
@@ -2900,7 +2925,7 @@ function econCard(g){
       <div class="kv"><span>Recaudado / gastado (último cobro)</span><b>${Math.round(ec.lastTax || 0)} / ${Math.round(ec.lastSpend || 0)}</b></div></div>
     <div class="sec"><div class="kv"><span>Una comida cuesta</span><b>${priceOf(g)} ${priceOf(g) > 1 ? coinPl(g) : g.coin}</b></div>
       <div class="kv"><span>Tratos en el mercado</span><b>${g.trades || 0}</b></div>
-      <div class="kv"><span>Dinero en manos de la gente</span><b>${villagers.filter(v => !v.dead && v.vid === g.id).reduce((a, v) => a + (v.money || 0), 0)}</b></div></div>
+      <div class="kv"><span>Dinero en manos de la gente</span><b>${villagersOf(g.id).filter(v => !v.dead && v.vid === g.id).reduce((a, v) => a + (v.money || 0), 0)}</b></div></div>
     ${taxCard(g)}
     ${budgetCard(g)}
     ${marketCard(g)}
@@ -2935,10 +2960,12 @@ function hitAnimal(a, dmg, v){
   else { a.fleeT = 5; a.fleeFrom = [v.x, v.y]; a.preyV = null; } // flecha desde la torre: se espanta
 }
 // ¿Hay una fiera de la que defenderse? Los que van armados también salen a proteger a los suyos y al ganado
+let predT = null, predA = null, predL = [];
+const predators = () => { if (predT !== yearT || predA !== animals) { predT = yearT; predA = animals; predL = animals.filter(a => a.sp === 'lobo' || a.sp === 'oso'); } return predL; }; // (una vez por paso: con miles de vecinos, repasar todos los animales por cada uno costaba mucho)
 function threatFor(v, g){
   const armed = v.weapon && (yearT - v.born) / YEAR >= ADULT_H;
   let best = null, bd = Infinity;
-  for (const a of animals) {
+  for (const a of predators()) {
     if (a.dead || a.dom || (a.sp !== 'lobo' && a.sp !== 'oso') || a.fleeT > 0) continue;
     const d = Math.hypot(a.x - v.x, a.y - v.y); if (d > 70) continue;
     const onMe = a.preyV === v, onUs = (a.preyV && a.preyV.vid === g.id) || (a.prey && a.prey.dom === g.id);
@@ -3051,7 +3078,8 @@ function killVillager(v, cause){
 }
 // Rendimiento: con mucha gente, quien está fuera de la vista piensa un paso sí y otro no (con el doble de tiempo): lo
 // mismo, con la mitad de trabajo. Nunca quien lucha, apaga un fuego o está en peligro, ni el que sigue la cámara
-let vLodPh = 0;
+let vilQ = [], vilQdt = 1, vilQW = null; const VIL_SPREAD = 5; // pasos en que se reparten los pueblos
+let vLodPh = 0; const THINK_MS = 12; // ms por paso para decidir qué hace cada uno (el resto, en el siguiente)
 // Rejilla de 48 px con la gente, rehecha una vez por paso: para buscar enemigos cerca sin recorrer a todo el mundo
 let vGridT = -1, vGrid = new Map(); const VG = 48;
 function villagersNear(x, y){
@@ -3062,8 +3090,13 @@ function villagersNear(x, y){
 }
 function updateVillagers(dtAll){
   if (!world) return;
-  let dt = dtAll; const [lx0, ly0, lx1, ly1] = visibleRect(), lod = villagers.length > 250, lodN = gameSpeed >= 4 ? 4 : 2; vLodPh = (vLodPh + 1) & 3; /* (a x4 y x5, los que no se ven, uno de cada cuatro pasos) */
-  let thinkLeft = 8 + Math.ceil(villagers.length / 25); // decisiones por paso (pensar por turnos)
+  let dt = dtAll; const [lx0, ly0, lx1, ly1] = visibleRect(), lod = villagers.length > 250, lodN = gameSpeed >= 4 ? 4 : 2; vLodPh = (vLodPh + 1) & 7; /* (a x4 y x5, los que no se ven, uno de cada cuatro pasos) */
+  // Con el mapa muy alejado y miles de vecinos, los que se ven (puntitos de pocos píxeles) también se actualizan por turnos, con el tiempo junto
+  const farN = window.FARN || (!lod || zoom >= .8 ? 1 : villagers.length > 2400 && zoom < .45 ? 8 : villagers.length > 1200 && zoom < .45 ? 4 : villagers.length > 600 ? 2 : 1), nowR = performance.now();
+  // (los que se actualizan por turnos guardan de dónde venían: el dibujo de lejos los desliza entre una vez y otra, sin saltos)
+  let thinkLeft = Math.ceil((8 + villagers.length / 25) * Math.min(2, dtAll / .1)), thinkMs = 0; // decisiones por paso (pensar por turnos), según el tiempo que avanza el paso
+  // (y con tope de tiempo: con miles de vecinos, elegir trabajo y buscar sitio era lo que más costaba de todo el juego)
+  routeMs = ROUTE_BUDGET * (1 - Math.min(2, dtAll / .1)); // (presupuesto de búsquedas de camino de este paso, según el tiempo que avanza: humanos.js)
   updateArrows(dt);
   updateTravelers(dt);
   // (rendimiento) quién está asaltando, una vez por paso: así cada aldeano no repasa a todos los demás
@@ -3074,7 +3107,8 @@ function updateVillagers(dtAll){
     if (v.dead) continue;
     if (v.away) continue; // de viaje (caravana o diplomático)
     dt = dtAll;
-    if (lod && v !== follow && !v.enemy && !v.foe && !v.fogata && !(v.task && (v.task.k === 'asalto' || v.task.k === 'apagar' || v.task.k === 'guardia')) && (v.x < lx0 - 80 || v.x > lx1 + 80 || v.y < ly0 - 80 || v.y > ly1 + 80)) { if ((refOf(v) & (lodN - 1)) !== (vLodPh & (lodN - 1))) continue; dt = dtAll * lodN; }
+    if (lod && v !== follow && !v.enemy && !v.foe && !v.fogata && !(v.task && (v.task.k === 'asalto' || v.task.k === 'apagar' || v.task.k === 'guardia')) && (farN > 1 || v.x < lx0 - 80 || v.x > lx1 + 80 || v.y < ly0 - 80 || v.y > ly1 + 80)) { const n = v.x < lx0 - 80 || v.x > lx1 + 80 || v.y < ly0 - 80 || v.y > ly1 + 80 ? Math.max(lodN, farN) : farN; if ((refOf(v) & (n - 1)) !== (vLodPh & (n - 1))) continue; dt = dtAll * n; v._lx = v.x; v._ly = v.y; v._lt = nowR; v._ln = n * dtAll * 1000 / Math.max(1, gameSpeed); }
+    else v._ln = 0;
     if (!isFinite(v.x) || !isFinite(v.y)) { const g0 = villageById(v.vid); window.__nanLog = (window.__nanLog || []).concat([v.task && (v.task.job || v.task.k)]).slice(-20); v.x = g0 ? g0.fx * T + 2 : PW / 2; v.y = g0 ? g0.fy * T + 6 : PH / 2; v.task = null; v.route = null; } // por si alguna cuenta sale mal
     if (v.appear < .25) { v.appear += dt; continue; }
     if (v.born === undefined) lifeFields(v, Math.floor(v.x / T), Math.floor(v.y / T), 3 + Math.random() * 6, Math.random);
@@ -3157,7 +3191,7 @@ function updateVillagers(dtAll){
       else { if (v.actT > 0) { v.actT = 0; v.onDone = null; } releaseTask(v); v.task = null; vGo(v, ...fireSpot(v, g), dt, true); continue; }
     }
     if (g.alarm && yearT < g.alarm.until && v.weapon && !child && !v.enemy && !v.boat && (!v.task || !['asalto', 'volver', 'beber', 'comer', 'guardia'].includes(v.task.k))) {
-      const ps = g.alarm.posts, k = villagers.filter(u => u.vid === g.id && u.weapon).indexOf(v), p = ps[(k < 0 ? 0 : k) % ps.length];
+      const ps = g.alarm.posts, k = villagersOf(g.id).filter(u => u.vid === g.id && u.weapon).indexOf(v), p = ps[(k < 0 ? 0 : k) % ps.length];
       if (p && (!p[3] || isRanged(v.weapon) || ps.every(q => q[3]))) { if (v.actT > 0) { v.actT = 0; v.onDone = null; } releaseTask(v); v.sleep = false; v.task = { k:'guardia', x:p[0] + (k % 3 - 1) * 3, y:p[1], hide:p[2], until:g.alarm.until }; v.lastD = Infinity; }
     }
     if (v.navalHome && (!v.task || v.task.k === 'volver')) { // soldado desembarcado: a la orilla y de vuelta en barca
@@ -3205,7 +3239,7 @@ function updateVillagers(dtAll){
         if (wood.length && Math.random() < .5) { const b = wood[Math.floor(Math.random() * wood.length)]; fires.set(b, { t:0, life:10, tree:true, bld:true }); }
         r.war.loots = (r.war.loots || 0) + 1; if (v.task.grp) v.task.grp.loot = true; milOf(g).xp += 1; milLearn(g);
         // Conquista: sin nadie armado que les defienda, o muy pocos, o tras varios saqueos, el pueblo pasa a ser suyo
-        const defArmed = villagers.filter(u => !u.dead && u.vid === eg.id && u.weapon).length;
+        const defArmed = villagersOf(eg.id).filter(u => !u.dead && u.vid === eg.id && u.weapon).length;
         if (popOf(eg) > 0 && (defArmed === 0 || popOf(eg) <= 4 || r.war.loots >= 3) && (hasLaw(g, 'expansion') || Math.random() < .5)) { conquer(nationOf(g), eg, r); v.task = { k:'volver' }; continue; }
         if (!r.war.lootMsgT || yearT - r.war.lootMsgT > 40) { r.war.lootMsgT = yearT; notify(`Los de ${g.name} saquean ${eg.name}`, { x:v.x, y:v.y }); misfortune(eg, 'guerra'); }
         v.task = { k:'volver' };
@@ -3261,14 +3295,14 @@ function updateVillagers(dtAll){
     if (!v.task && v.carry) v.task = { k:'volver' }; // lo que lleva encima, primero a casa
     if (!v.task) {
       // Por turnos: cada paso solo deciden unos cuantos (los demás esperan unas décimas); con mucha sed o hambre, al momento
-      if (thinkLeft <= 0 && v.water > .2 && v.food > .2) { v.wait = .08 + Math.random() * .2; continue; }
-      thinkLeft--;
+      if ((thinkLeft <= 0 || thinkMs > (window.THINK_MS || THINK_MS)) && v.water > .2 && v.food > .2) { v.wait = .08 + Math.random() * .2; continue; }
+      thinkLeft--; const th0 = performance.now();
       const [fx, fy] = fireXY(g);
       if (v.water < .5) { const p = drinkSpot(v, g); v.task = p ? { k:'beber', ...p } : null; }
       else if (v.food < .5 && canEat(v, g)) v.task = { k:'comer', ...eatSpot(v, g) };
       else if (child) { v.task = kidTask(v, g); if (!v.task) { const p = siteNear(g, 1, 4, (x, y) => tileFree(x, y)); v.task = p ? { k:'pasear', x:p[0] * T + 2, y:p[1] * T + 3 } : null; } }
-      else { let job = chooseJob(v, g); if (job === 'pescar' && !v.rod && g.wood >= 2 && housesOf(g).length * 4 >= popOf(g) + 2 && villagers.filter(u => u.rod && u.vid === g.id).length < Math.ceil(popOf(g) / 3)) job = 'caña'; let tk = setupTask(v, g, job); if (!tk) (g.jobFail ||= {})[job] = yearT + 30; for (let k = 0; k < 3 && !tk; k++) { const j2 = chooseJob(v, g); tk = setupTask(v, g, j2); if (!tk) g.jobFail[j2] = yearT + 30; } /* lo que no encuentra sitio se aparca un rato */ v.task = tk || setupTask(v, g, 'pasear'); if (tk) chargeWork(g, tk.k); /* las obras públicas se pagan del fondo de obras */ maybeRide(v, g); }
-      v.lastD = Infinity; v.stuckT = 0;
+      else { let job = chooseJob(v, g); if (job === 'pescar' && !v.rod && g.wood >= 2 && housesOf(g).length * 4 >= popOf(g) + 2 && villagers.filter(u => u.rod && u.vid === g.id).length < Math.ceil(popOf(g) / 3)) job = 'caña'; siteDeferred = false; let tk = setupTask(v, g, job); if (!tk && siteDeferred) { v.wait = .15 + Math.random() * .3; thinkMs += performance.now() - th0; continue; } /* (sin turno para buscar solar: luego) */ if (!tk) (g.jobFail ||= {})[job] = yearT + 30; for (let k = 0; k < 3 && !tk; k++) { const j2 = chooseJob(v, g); siteDeferred = false; tk = setupTask(v, g, j2); if (!tk && siteDeferred) break; if (!tk) g.jobFail[j2] = yearT + 30; } /* lo que no encuentra sitio se aparca un rato */ v.task = tk || setupTask(v, g, 'pasear'); if (tk) chargeWork(g, tk.k); /* las obras públicas se pagan del fondo de obras */ maybeRide(v, g); }
+      v.lastD = Infinity; v.stuckT = 0; thinkMs += performance.now() - th0; busyGen++; // (su tarea nueva cuenta para quien decida después: humanos.js)
       if (!v.task) { v.wait = 1 + Math.random(); continue; }
     }
     // El hambre y la sed mandan: si aprietan, deja lo que esté haciendo
@@ -3284,7 +3318,11 @@ function updateVillagers(dtAll){
   }
   if (villagers.some(v => v.dead)) villagers = villagers.filter(v => !v.dead);
   villageClock += dtAll;
-  if (villageClock >= 1) { updateVillages(villageClock); villageClock = 0; }
+  // Cada segundo de juego: lo de todo el mundo de una vez y los pueblos por tandas en los pasos siguientes (con 30 pueblos
+  // y miles de vecinos, hacerlos todos juntos daba un tirón de 100 ms cada segundo)
+  if (vilQW !== world) { vilQ = []; vilQW = world; } // (otra partida: la tanda pendiente era del mundo anterior)
+  if (villageClock >= (villagers.length > 1500 ? 2 : 1)) { if (vilQ.length) updateVillages(vilQdt, vilQ.splice(0)); /* (con miles de vecinos, cada 2 s de juego con el tiempo junto) */ updateVillages(villageClock, []); vilQ = villages.slice(); vilQdt = villageClock; villageClock = 0; }
+  if (vilQ.length) updateVillages(vilQdt, vilQ.splice(0, Math.max(1, Math.ceil(villages.length / VIL_SPREAD))));
   zoneStep(); // (el territorio, a trozos: buildZones)
 }
 // ---- Pueblo abandonado: en unos días los edificios se caen, el cercado se pudre y la hierba se come las calles ----
@@ -3304,7 +3342,9 @@ function decayRuins(g, dt){
   g.ruinsLeft = buildingsOf(g).some(b => world.objs[b] && isBuilding(world.objs[b]));
 }
 // ---- Cada segundo: cultivos, nacimientos y ganado ----
-function updateVillages(dt){
+function updateVillages(dt, only){
+  const si = seasonInfo().i, grow = [1, 1.2, .6, .2][si];
+  if (!only) { // (lo de todo el mundo; cada pueblo, por tandas: ver updateVillagers)
   for (const g of villages) if (!g.gone && g.born != null && yearT - g.born > 5 && popOf(g) === 0) {
     g.gone = true; g.goneT = yearT; g.fireOut = true; sportsOrphan(g); // (deportes.js)
     for (const tc of torchesOf(g)) tc.lit = false;
@@ -3330,8 +3370,7 @@ function updateVillages(dt){
     if (desireSet.has(i) && wear[i] < 12) { desireSet.delete(i); pathMap.delete(i); }
     if (wear[i] <= 0) { wear[i] = 0; wornSet.delete(i); }
   }
-  if ((zoneT -= dt) <= 0) { zoneT = 15; buildZones(); } // el territorio cambia despacio
-  const si = seasonInfo().i, grow = [1, 1.2, .6, .2][si];
+  if ((zoneT -= dt) <= 0) { zoneT = villagers.length > 1500 ? 40 : 15; buildZones(); } // el territorio cambia despacio (en un mundo enorme, aún más: rehacerlo cuesta)
   for (const [i, f] of farmMap) {
     const g = villageById(f.vid); if (!g) { farmMap.delete(i); continue; }
     if (world.objs[i] || WATER[world.biome[i]] || world.biome[i] === B.LAVA) { farmMap.delete(i); continue; } // algo ha ocupado el campo
@@ -3351,8 +3390,9 @@ function updateVillages(dt){
     f.st = f.g >= 1 ? 'madura' : f.g > .15 ? 'creciendo' : 'sembrado';
     if (f.st === 'madura') f.ripeT = yearT;
   }
-  for (const g of villages) {
-    const people = villagers.filter(v => !v.dead && v.vid === g.id), pop = people.length;
+  }
+  for (const g of (only || villages)) {
+    const people = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id), pop = people.length;
     if (!pop) continue;
     g.meat = clamp(g.meat || 0, 0, g.food); g.diet = people.reduce((s, v) => s + (v.diet ?? .5), 0) / pop;
     const know = g.know ||= {};
@@ -3533,7 +3573,7 @@ function updateVillages(dt){
       }
     }
   }
-  updateVillagePanel();
+  if (!only) updateVillagePanel();
 }
 // Un animal de granja que muere de frío o de calor: la aldea aprende que necesita animales de otro clima
 function learnFromDeath(a, cause){
@@ -3692,6 +3732,7 @@ function drawPens(){
 // Llamas de la hoguera: delante de quien está detrás del fuego y detrás de quien está delante
 function drawCampFlames(g, t){
   const fx = g.fx * T + 2, fy = g.fy * T + 1;
+  if (zoom < WAVE_ZOOM) { vctx.fillStyle = '#ffa030'; vctx.fillRect(fx - 2, fy - 3, 5, 4); return; } // (de lejos, la mancha de la hoguera)
   for (let k = 0; k < 5; k++) {
     const h = 2 + Math.round((Math.sin(t / 90 + k * 1.7) + 1) * 1.6 + h2(k, t / 120 | 0, 140) * 2);
     for (let s = 0; s < h; s++) {
@@ -3736,11 +3777,11 @@ function buildsOf(g){
   return (ws.length ? ` · ${ws.length} pozo${ws.length > 1 ? 's' : ''} (${Math.round(ws.reduce((s, w) => s + w.q, 0) / ws.length * 100)} % de agua)` : '') + (mill ? ' · molino' : '') + (g.quarry != null && world.objs[g.quarry] ? ' · cantera' : '') + (g.planted ? ` · ${g.planted} árboles plantados` : '') + (bridges.some(b => b.vid === g.id && !b.pier) ? ` · ${bridges.filter(b => b.vid === g.id && !b.pier).length} puentes` : '') + (g.port ? ' · muelle y barca' : '') + (g.carts ? ` · ${g.carts} carro${g.carts > 1 ? 's' : ''}` : '');
 }
 function armsOf(g){
-  const ps = villagers.filter(v => !v.dead && v.vid === g.id), sp = ps.filter(v => v.weapon === 'lanza').length, bw = ps.filter(v => v.weapon === 'arco').length;
+  const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id), sp = ps.filter(v => v.weapon === 'lanza').length, bw = ps.filter(v => v.weapon === 'arco').length;
   return sp + bw ? ` · ${sp} lanzas, ${bw} arcos` : '';
 }
 function dietMix(g){
-  const ps = villagers.filter(v => !v.dead && v.vid === g.id), veg = ps.filter(v => v.diet < .2).length, car = ps.filter(v => v.diet > .8).length;
+  const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id), veg = ps.filter(v => v.diet < .2).length, car = ps.filter(v => v.diet > .8).length;
   return `${ps.length - veg - car} omnívoros${veg ? `, ${veg} vegetarianos` : ''}${car ? `, ${car} carnívoros` : ''}`;
 }
 let vpT = 0;

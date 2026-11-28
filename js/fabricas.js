@@ -178,7 +178,7 @@ function factoryJobs(v, g, add){
   if (hasLaw(g, 'fomento_industria') && facs.some(q => work(q) && workersAt(g, q) < facSlots(g))) add('fabricar', 2);
 }
 const facSlots = g => (popOf(g) >= 40 ? 3 : 2) + (hasLaw(g, 'fomento_industria') ? 1 : 0);
-const workersAt = (g, f) => villagers.filter(u => !u.dead && u.vid === g.id && u.task && (u.task.k === 'fabricar' || u.task.job === 'fabricar') && u.task.i === f.i).length;
+const workersAt = (g, f) => villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.task && (u.task.k === 'fabricar' || u.task.job === 'fabricar') && u.task.i === f.i).length;
 // ¿Hace falta más agua? Solo si las fábricas se han quedado sin ella hace poco y el depósito está bajo
 function waterWant(g){
   if (!hasPump(g) && facsOf(g).length && pumpSite(g)) return 'extractora'; // en cuanto tienen fábrica
@@ -360,7 +360,7 @@ function coalTrade(a, b, r){
 }
 { const base = routeTick; routeTick = function(a, b, r){ const due = r.route && yearT - (r.routeT ?? -1e9) >= DAY_LEN / 2 && !r.war; base(a, b, r); if (due && r.route) coalTrade(a, b, r); }; }
 // Los pueblos con mina sacan también carbón si alguien con quien comercian lo necesita (para vendérselo)
-const people0 = g => villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H).sort((a, b) => (b.money || 0) - (a.money || 0))[0]; // el comerciante más rico
+const people0 = g => villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H).sort((a, b) => (b.money || 0) - (a.money || 0))[0]; // el comerciante más rico
 const coalBuyer = g => !industrial(g) && hasMine(g) && villages.some(o => o !== g && popOf(o) && industrial(o) && (o.coal || 0) < coalReserve(o) && (relOf(g, o) || {}).route);
 { const base = industryTick; industryTick = function(g, dt, people){
   base(g, dt, people);
@@ -405,7 +405,7 @@ function drawFactoryGround(){
       if (a === Infinity || c < x0 || a > x1 || d < y0 || b > y1) continue;
       a = Math.floor(a); b = Math.floor(b); c = Math.ceil(c); d = Math.ceil(d);
       vctx.fillStyle = 'rgba(112,102,88,.6)'; vctx.fillRect(a, b, c - a, d - b);
-      vctx.fillStyle = 'rgba(66,60,52,.45)'; for (let k = 0; k < (c - a) * (d - b) / 18; k++) vctx.fillRect(a + ((k * 37 + g.id * 11) % (c - a)), b + ((k * 23 + (k >> 3)) % (d - b)), 1, 1);
+      vctx.fillStyle = 'rgba(66,60,52,.45)'; if (zoom >= WAVE_ZOOM) for (let k = 0; k < (c - a) * (d - b) / 18; k++) /* (la grava, solo de cerca: de lejos son miles de puntos de menos de un píxel) */ vctx.fillRect(a + ((k * 37 + g.id * 11) % (c - a)), b + ((k * 23 + (k >> 3)) % (d - b)), 1, 1);
       vctx.fillStyle = 'rgba(58,48,36,.7)'; vctx.fillRect(a, b, c - a, 1); vctx.fillRect(a, d - 1, c - a, 1); vctx.fillRect(a, b, 1, d - b); vctx.fillRect(c - 1, b, 1, d - b); // la cerca del recinto
     }
     if (hasPump(g) && (g.indZone || g.mineZone)) drawPipe(g, x0, y0, x1, y1);
@@ -502,7 +502,7 @@ function payMul(v, g){
 { const base = payWage; payWage = function(v, g, n){ base(v, g, g ? n * payMul(v, g) : n); }; }
 function wageCard(g){
   if (!g.coin) return '';
-  const adults = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H);
+  const adults = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H);
   const avg = o => { const ws = adults.filter(u => u.oficio === o && u.wage != null).map(wageDay); return ws.length ? Math.round(ws.reduce((a, b) => a + b, 0) / ws.length) : null; };
   const rows = [...new Set(adults.map(u => u.oficio).filter(Boolean))].map(o => [o, avg(o)]).filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
   return rows.length ? `<h4>Sueldos por oficio</h4><div class="muted">${rows.map(([o, w]) => `${esc(o)} ${w}`).join(' · ')} (${esc(g.coin)} al día, de media)</div>` : '';
@@ -530,6 +530,7 @@ function storeJobs(v, g, add){
 }; }
 // Los almacenes ampliados: cajas apiladas al lado y un letrero con el nivel
 function drawStoreLevels(){
+  if (zoom < WAVE_ZOOM) return; // (las cajas, de lejos, no se distinguen)
   const [x0, y0, x1, y1] = visibleRect(), m = ART_MAP['store:almacen']; if (!m) return;
   for (const g of villages) { const lv = g.storeLv || 0; if (!lv) continue;
     for (const i of storesOf(g)) {

@@ -12,7 +12,7 @@ const CRIME_TXT = { 'corrupción':'corrupción', golpe:'participar en el golpe d
 const SENTENCE = { 'corrupción':1, golpe:1.5, robo:.4, 'político':1, huelga:.5, prensa:.7 }; // días de cárcel
 const judgeIndep = g => JUDGE_INDEP[regimeOf(g)] ?? .5;
 const hasCourt = g => !!((g.know || {}).escritura && hasInst(g, 'tribunal')); // el edificio (instituciones.js)
-const prisonersOf = g => villagers.filter(u => !u.dead && u.jail && u.jail.vid === g.id && u.jail.until > yearT);
+const prisonersOf = g => stepMemo('jail', () => { const m = new Map(); for (const u of villagers) if (!u.dead && u.jail) { let L = m.get(u.jail.vid); if (!L) m.set(u.jail.vid, L = []); L.push(u); } return m; }).get(g.id)?.filter(u => !u.dead && u.jail && u.jail.vid === g.id && u.jail.until > yearT) || []; // (agrupados una vez por paso)
 // A la cárcel: delante del ayuntamiento, con grilletes, hasta que cumpla
 function jail(u, g, days, why){
   releaseTask(u); if (u.actT > 0) { u.actT = 0; u.onDone = null; } dismount(u); u.sleep = false; u.away = false;

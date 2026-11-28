@@ -84,16 +84,22 @@ function bigClash(x, y, hw, hh){
 function nearBuildings(x0, y0, x1, y1){ for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) { const o = world.objs[y * W + x]; if (o && BLD.has(o.key.split(':')[0]) && !/^(pylon|wind|solar):/.test(o.key)) return true; } return false; }
 const wallNear = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) if (wallSet.has(y * W + x)) return true; return false; }; // (ni pegado a una muralla)
 const pathCount = (x0, y0, x1, y1) => { let n = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (pathMap.has(y * W + x)) n++; return n; }; // (un camino corto que cruce el sitio, se puede tapar)
+// (la búsqueda es larga: se hace a trozos de pocos ms, siguiendo por donde se quedó, y si no hay sitio no se vuelve
+// a buscar en un día; antes, cada búsqueda sin éxito paraba el juego cientos de ms)
+const farSiteS = new Map(); let farSiteW = null; const FAR_SITE_MS = 6;
 function farSite1(c, g, hw, hh){
-  const towns = liveTowns().filter(q => q !== g), cx = Math.round(c.fx), cy = Math.round(c.fy);
-  for (let r = 16; r <= 150; r += 3) { const nk = Math.max(48, Math.round(r * 2)); for (let k = 0; k < nk; k++) { // (más puntos cuanto más lejos: que no se escape ningún hueco)
+  if (farSiteW !== world) { farSiteS.clear(); farSiteW = world; }
+  const key = c.id + '|' + g.id + '|' + hw + '|' + hh, st = farSiteS.get(key) || { r:16, fail:-1 };
+  if (st.fail > yearT) return null;
+  const towns = liveTowns().filter(q => q !== g), cx = Math.round(c.fx), cy = Math.round(c.fy), t0 = performance.now();
+  for (let r = st.r; r <= 150; r += 3) { if (r > st.r && performance.now() - t0 > FAR_SITE_MS) { st.r = r; farSiteS.set(key, st); return null; } const nk = Math.max(48, Math.round(r * 2)); for (let k = 0; k < nk; k++) { // (más puntos cuanto más lejos: que no se escape ningún hueco)
     const a2 = k / nk * Math.PI * 2, x = Math.round(cx + Math.cos(a2) * r), y = Math.round(cy + Math.sin(a2) * r * .85);
     if (x < hw + 4 || y < hh + 4 || x >= W - hw - 4 || y >= H - 4 || towns.some(o => nationOf(o) !== nationOf(g) && Math.hypot(o.fx - x, o.fy - y) < 25)) continue;
     if (bigClash(x, y, hw, hh) || !clearableRocks(x - hw, y - hh, x + hw, y + 1) || nearBuildings(x - hw - 2, y - hh - 2, x + hw + 2, y + 3) || plotIn(x - hw - 3, y - hh - 3, x + hw + 3, y + 4) || wallNear(x - hw - 2, y - hh - 2, x + hw + 2, y + 3) || pathCount(x - hw, y - hh, x + hw, y) > 10 || plazaIn(x - hw, y - hh, x + hw, y) || penOverlap(null, x - hw, y - hh, x + hw, y + 1) || buildingClash(x, y, 'aerodromo')) continue;
-    return [x, y];
+    farSiteS.delete(key); return [x, y];
   }
   }
-  return null;
+  farSiteS.set(key, { r:16, fail:yearT + DAY_LEN }); return null;
 }
 function planeMission(g){
   const foes = liveTowns().filter(o => o !== g && atWar(g, o) && Math.hypot(o.fx - g.fx, o.fy - g.fy) < 300);
@@ -166,7 +172,7 @@ function dropBomb(p, g){
   addEffect(p.x, p.y, 'poof'); if (typeof snd === 'function') snd('boom', p.x, p.y, .3);
   const o = villageById(p.m.to); if (!o) return;
   for (const b of buildingsOf(o)) if (world.objs[b] && Math.hypot(b % W - tx, ((b / W) | 0) - ty) < 6) damageBuilding(b, .35);
-  for (const v of villagers) if (!v.dead && v.vid === o.id && Math.hypot(v.x - p.x, v.y - p.y) < 14 && Math.random() < .3) killVillager(v, 'guerra');
+  for (const v of villagersOf(o.id)) if (!v.dead && v.vid === o.id && Math.hypot(v.x - p.x, v.y - p.y) < 14 && Math.random() < .3) killVillager(v, 'guerra');
   if (!p.bombMsg) { p.bombMsg = true; notify(`¡El planeador de ${g.name} bombardea ${o.name}!`, { x:p.x, y:p.y }); }
 }
 // Los del suelo le disparan (arcos, ballestas, mosquetes)

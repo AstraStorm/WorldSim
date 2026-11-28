@@ -103,7 +103,7 @@ function casinoKv(g, kv){
     return `<tr><td>${G.ic} ${G.name}</td><td>${s.players}</td><td>${s.staked}</td><td>${s.paid}</td><td style="color:${net >= 0 ? '#8ad07a' : '#e08070'}">${net >= 0 ? '+' : ''}${net}</td><td>${s.jack}</td></tr>`; }).join('');
   const tot = Object.values(S).reduce((a, s) => a + s.staked - s.paid, 0);
   h += `<table class="cas-t"><tr><th>Juego</th><th>Jugadores</th><th>Apostado</th><th>Pagado</th><th>Casa</th><th>Botes</th></tr>${rows}<tr class="tot"><td>Total</td><td></td><td></td><td></td><td>${tot >= 0 ? '+' : ''}${tot}</td><td></td></tr></table>`;
-  const ppl = villagers.filter(u => !u.dead && u.vid === g.id && u.casNet);
+  const ppl = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.casNet);
   const top = ppl.slice().sort((a, b) => b.casNet - a.casNet)[0], bot = ppl.slice().sort((a, b) => a.casNet - b.casNet)[0];
   if (top && top.casNet > 0) h += kv('El que más ha ganado', `${esc(top.name)} (+${top.casNet})`);
   if (bot && bot.casNet < 0) h += kv('El que más ha perdido', `${esc(bot.name)} (${bot.casNet})`);

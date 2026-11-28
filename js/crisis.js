@@ -22,7 +22,7 @@ const cMoney = (n, amt) => !n.coin ? 'sin moneda no hay tesoro' : cTreas(n) < am
 const relW = (a, b, d) => { const r = rels.get(relKey(a, b)); if (r) r.v = clamp(r.v + d, -100, 100); };
 const coinW = n => n.coin ? coinPl(n) : 'monedas';
 // Gente de un lado (derecha/izquierda) más o menos contenta con lo que se decide
-const cIdeoAnger = (side, d) => { for (const g of cTowns()) { const ps = villagers.filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H); if (!ps.length) continue; const k = ps.filter(v => side > 0 ? (v.ideo || 0) > .25 : (v.ideo || 0) < -.25).length / ps.length; g.anger = clamp((g.anger || 0) + d * k * 2, 0, 100); } };
+const cIdeoAnger = (side, d) => { for (const g of cTowns()) { const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H); if (!ps.length) continue; const k = ps.filter(v => side > 0 ? (v.ideo || 0) > .25 : (v.ideo || 0) < -.25).length / ps.length; g.anger = clamp((g.anger || 0) + d * k * 2, 0, 100); } };
 
 const CRISES = {
   hambre:{ ic:'🍞', cd:3, when:n => { const g = cTowns().find(g => popOf(g) >= 8 && g.food < popOf(g) * .5); return g ? { gid:g.id } : null; },
@@ -45,11 +45,11 @@ const CRISES = {
       ]; } },
   epidemia:{ ic:'🦠', cd:4, when:n => { const ep = epidemics.find(e => !e.over && cTowns().some(g => g.id === e.vid) && e.cases >= 3); return ep ? { gid:ep.vid, name:ep.name } : null; },
     title:(n, D) => `${D.name} en ${(villageById(D.gid) || {}).name}`,
-    text:(n, D) => { const g = villageById(D.gid), sick = villagers.filter(v => !v.dead && v.vid === D.gid && v.sick).length; return `La ${D.name.toLowerCase()} se extiende por ${g.name}: ${sick} enfermos ahora mismo. Los médicos piden medidas.`; },
+    text:(n, D) => { const g = villageById(D.gid), sick = villagersOf(D.gid).filter(v => !v.dead && v.vid === D.gid && v.sick).length; return `La ${D.name.toLowerCase()} se extiende por ${g.name}: ${sick} enfermos ahora mismo. Los médicos piden medidas.`; },
     opts:(n, D) => { const g = villageById(D.gid), cost = Math.round(popOf(g) * cP(n));
       return [
         { t:'Cuarentena', d:'Se cierra el pueblo: se contagia mucho menos, pero el comercio se para y la gente se enfada', ok:() => cLawOk('cuarentena'), fx:() => { cLaw('cuarentena', true); g.anger = Math.min(100, (g.anger || 0) + 6); } },
-        { t:'Hospitales de campaña', d:`Cuesta ${cost} ${coinW(n)}: los enfermos se curan antes`, ok:() => cMoney(n, cost), fx:() => { cPay(n, cost); for (const v of villagers) if (!v.dead && v.vid === g.id && v.sick) { v.sick.sev *= .5; v.cared = yearT + DAY_LEN; } } },
+        { t:'Hospitales de campaña', d:`Cuesta ${cost} ${coinW(n)}: los enfermos se curan antes`, ok:() => cMoney(n, cost), fx:() => { cPay(n, cost); for (const v of villagersOf(g.id)) if (!v.dead && v.vid === g.id && v.sick) { v.sick.sev *= .5; v.cared = yearT + DAY_LEN; } } },
         { t:'Que la vida siga', d:'Ni gastos ni cierres… y que sea lo que tenga que ser', fx:() => { g.anger = Math.min(100, (g.anger || 0) + 3); } },
       ]; } },
   refugiados:{ ic:'⛺', cd:5, when:n => { const w = [...rels.values()].find(r => r.war && r.war.att !== n.id && r.war.def !== n.id && villageById(r.war.def) && (r.war.dead || 0) >= 2 && Math.hypot(villageById(r.war.def).fx - n.fx, villageById(r.war.def).fy - n.fy) < 170); if (!w) return null; const from = nationOf(villageById(w.war.def)); return from !== n && !isPlayerG(from) ? { nid:from.id } : null; },
@@ -121,7 +121,7 @@ function cFriend(n){
 function cRefugees(n, f, k, how){
   const from = natTowns(f).sort((a, b) => popOf(b) - popOf(a)), dest = cTowns().sort((a, b) => (houseCap(b) - popOf(b)) - (houseCap(a) - popOf(a)))[0]; if (!dest) return;
   let moved = 0;
-  for (const g of from) for (const v of villagers.filter(u => !u.dead && u.vid === g.id && !u.away && u !== g.leader && !u.boat && !(u.task && ['asalto', 'detenido'].includes(u.task.k)))) { if (moved >= k) break; v.refugee = f.name; exile(v, g, dest); moved++; }
+  for (const g of from) for (const v of villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && !u.away && u !== g.leader && !u.boat && !(u.task && ['asalto', 'detenido'].includes(u.task.k)))) { if (moved >= k) break; v.refugee = f.name; exile(v, g, dest); moved++; }
   relW(n, f, k >= 6 ? 15 : 7); cIdeoAnger(1, k >= 6 ? 8 : 3); cIdeoAnger(-1, -4);
   notify(`${n.name} ${how} de ${f.name}: ${moved} personas van a empezar una vida nueva en ${dest.name}`, { x:dest.fx * T, y:dest.fy * T });
 }

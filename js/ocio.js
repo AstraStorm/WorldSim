@@ -18,11 +18,11 @@ const OCIO_PLAZAS = [
 const OCIO_BUILD = new Set(['taberna', 'teatro', 'coliseo', 'casino', 'instalacion', 'esqui']);
 function ocioOf(g){
   const c = g._ocio; if (c && yearT - c.t < 10 && yearT >= c.t) return c;
-  const adults = villagers.filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H).length;
+  const adults = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H).length;
   let plazas = 0; const de = []; for (const [k, f] of OCIO_PLAZAS) { const n = f(g); if (n > 0) { plazas += n; de.push(k); } }
   if (holidayToday(g)) { plazas += 20; de.push('fiesta'); }
   const O = g._ocio = { t:yearT, adults, plazas, de, ratio:adults ? Math.min(1.5, plazas / Math.max(1, adults * .6)) : 1.5, bored:0 };
-  O.bored = villagers.filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && (yearT - (v.fun || v.born || 0)) / DAY_LEN > funDays(v, g)).length; // (los mismos que lo notan en el ánimo)
+  O.bored = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && (yearT - (v.fun || v.born || 0)) / DAY_LEN > funDays(v, g)).length; // (los mismos que lo notan en el ánimo)
   return O;
 }
 const ocioCity = g => !!g && popOf(g) >= 35 && g.hall != null; // (una aldea o una tribu no: con pasear basta)

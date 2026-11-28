@@ -23,7 +23,7 @@ function shelterTarget(v, g, cold){ // cold: busca calor, no vale un árbol
 // Trabajos: coser paraguas (con tela) donde ha llovido hace poco y falta gente por tenerlo
 function umbrellaJobs(v, g, add){
   if (yearT - (g.rainSeenT ?? -1e9) > DAY_LEN * 2) return;
-  const lack = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H && !u.umbrella).length; if (lack < 2) return;
+  const U = g.umbC && yearT >= g.umbC.t && yearT - g.umbC.t < 2 ? g.umbC : (g.umbC = { t:yearT, n:villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H && !u.umbrella).length }), lack = U.n; if (lack < 2) return; // (contados cada 2 s de juego)
   if ((g.cloth || 0) >= 1) add('paraguas', busyWith(g, 'paraguas') < 2 ? 3 : 0);
   else add('tejer', busyWith(g, 'tejer') < 2 ? 2.5 : 0);
 }
@@ -31,7 +31,7 @@ function umbrellaTarget(v, g){ const [x, y] = fireSpot(v, g); return { k:'paragu
 function umbrellaArrive(v, g, t){
   v.actT = 5; v.onDone = () => {
     if ((g.cloth || 0) < 1) return; g.cloth -= 1;
-    const to = [v, ...villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H && u !== v)].filter(u => !u.umbrella).slice(0, 2); // cada tela da para dos
+    const to = [v, ...villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H && u !== v)].filter(u => !u.umbrella).slice(0, 2); // cada tela da para dos
     for (const u of to) u.umbrella = true;
     floats.push({ x:v.x, y:v.y - 12, txt:`+${to.length} paraguas`, col:'#e8b0a8', life:0 });
     if (!g.umbrellaMsg) { g.umbrellaMsg = true; notify(`En ${g.name} cosen los primeros paraguas con tela: ya no tienen que parar cuando llueve`, { x:v.x, y:v.y }); }

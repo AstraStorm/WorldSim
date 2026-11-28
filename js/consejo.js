@@ -14,7 +14,7 @@ const sanctioned = g => { const C = council(); const s = C && C.sanctions[nation
 const councilEmbargo = (a, b) => { const C = council(); if (!C) return false; return (sanctioned(a) && C.members.includes(nationOf(b).id)) || (sanctioned(b) && C.members.includes(nationOf(a).id)); };
 const sanctionPressure = g => sanctioned(g) ? .02 : 0; // (en econTick)
 // El delegado: alguien de la capital que hable la lengua común (si no hay nadie, no se entera)
-function delegateOf(n){ return villagers.find(u => !u.dead && u.vid === n.id && ageOf(u) >= ADULT_H && speaks(u, LANG_COMMON)) || null; }
+function delegateOf(n){ return villagersOf(n.id).find(u => !u.dead && u.vid === n.id && ageOf(u) >= ADULT_H && speaks(u, LANG_COMMON)) || null; }
 function councilLog(txt){ const C = council(); C.log.push({ d:Math.floor(yearT / DAY_LEN) + 1, txt }); if (C.log.length > 10) C.log.shift(); }
 let councilClock = 0;
 function updateCouncil(dt){

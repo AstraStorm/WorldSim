@@ -146,6 +146,7 @@ Sin dependencias ni compilación: cada archivo es un script normal y se cargan e
 | `js/manifestaciones.js` | Manifestaciones con cabeza: se reúnen en la plaza y marchan en columna tras un cabecilla con pancarta hasta el edificio que toca según la queja (ayuntamiento, parlamento, fábrica, banco, cuartel, escuela, hospital, tribunal), se concentran en filas y corean. Sale quien se siente afectado y el miedo frena en las dictaduras; se suma gente por el camino. Tácticas: sentada si no les hacen caso, cacerolada desde casa (también de noche) si les reprimen; huyen de las cargas y se reagrupan |
 | `js/ui.js` | Pestañas del panel y de la barra de abajo, y el resumen del mundo |
 | `js/interfaz.js` | Herramientas del jugador, entrada, panel, pantalla de carga y oleaje |
+| `js/rendimiento.js` | Ajustes para mundos enormes (miles de vecinos): se carga el último y envuelve a los demás (p. ej., recuerda los solares que no existen para no buscarlos otra vez en cada momento) |
 
 Todos comparten el mismo ámbito global, así que el orden importa: lo que un archivo ejecuta al cargarse solo puede usar lo que esté en archivos anteriores (las funciones se pueden llamar desde cualquier sitio una vez cargado todo).
 

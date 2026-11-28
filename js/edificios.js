@@ -119,7 +119,7 @@ function zoneAt(sx, sy){
 }
 function zoneDetails(z, g){
   const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
-  if (z.k === 'registry') { const ps = villagers.filter(u => !u.dead && u.vid === g.id); return kv('Con DNI', `${ps.filter(u => u.dni).length} de ${ps.length}`) + kv('Con pasaporte', ps.filter(u => u.pass != null).length) + kv('Sin papeles', ps.filter(u => u.irreg).length); }
+  if (z.k === 'registry') { const ps = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id); return kv('Con DNI', `${ps.filter(u => u.dni).length} de ${ps.length}`) + kv('Con pasaporte', ps.filter(u => u.pass != null).length) + kv('Sin papeles', ps.filter(u => u.irreg).length); }
   if (z.k === 'cemetery') { const gr = [...g.cemetery.graves.values()].sort((a, b) => b.t - a.t); return kv('Tumbas', `${gr.length} de ${g.cemetery.slots.length}`) + (gr.length ? `<h4>Últimos enterrados</h4><ul class="log">${gr.slice(0, 6).map(e => `<li><span class="d">día ${e.d}</span>${esc(e.name)} · ${esc(e.cause)}${e.age != null ? ` · ${e.age} años` : ''}</li>`).join('')}</ul>` : ''); }
   if (z.k === 'aero') { const bs = balloonsOf(g); return kv('Globos', bs.length ? bs.map(b => `${b.cap} plazas (${b.state})`).join(' · ') : 'ninguno todavía') + kv('Manga de viento', hasSock(g) ? 'sí' : 'aún no'); }
   if (z.k === 'holy') return (g.faith ? kv('Fe', esc(g.faith.name)) + kv('Dios', esc(g.faith.god)) : '') + kv('Devoción', Math.round((g.devotion || 0) * 10) / 10) + kv('Ira de los dioses', Math.round((g.wrath || 0) * 10) / 10);

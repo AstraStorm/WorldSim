@@ -27,7 +27,7 @@ if (typeof REGIME_LAWS === 'object' && REGIME_LAWS.comunismo) REGIME_LAWS.comuni
 const FERT_MIN = .4;
 function fertMul(g){
   const c = g._fm; if (c && yearT - c.t < 10 && yearT >= c.t) return c.v;
-  const ps = villagers.filter(v => !v.dead && v.vid === g.id), women = ps.filter(v => v.sex === 'm' && ageOf(v) >= ADULT_H);
+  const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id), women = ps.filter(v => v.sex === 'm' && ageOf(v) >= ADULT_H);
   const edu = women.length ? women.reduce((a, v) => a + (v.edu || 0), 0) / women.length : 0, pop = ps.length;
   let f = 1 - edu * .35;                                                       // las que estudian tienen menos hijos y más tarde
   if (pop >= 60) f *= pop >= 150 ? .8 : .9;                                    // en la ciudad un hijo cuesta más (y ayuda menos en el campo)

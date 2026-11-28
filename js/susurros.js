@@ -137,7 +137,7 @@ function ideaLands(I, g, share){
   if (!g) return;
   const at = { x:g.fx * T, y:g.fy * T }, pct = Math.round(share * 100), quote = quoted(ideaSay(I)), tv = I.tgt != null ? villageById(I.tgt) : null;
   const head = `En ${g.name} ha calado ${I.bulo ? 'el bulo' : 'la idea'} de que ${quote.replace(/^([«“])(.)/, (m, q, c) => q + c.toLowerCase())} (la cree el ${pct} % de los adultos)`;
-  const adults = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H);
+  const adults = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H);
   let what = '';
   switch (I.k) {
     case 'guerra': case 'paz': case 'comercio': {
@@ -232,7 +232,7 @@ function whisperDefault(k, g, v){
 function whisperRender(){
   const el = $('whisper'), v = whisperV; if (!el || !v) return;
   const g = villageById(v.vid); if (!g) { whisperClose(); return; }
-  const mood = moodOf(v), adults = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H), cur = v.idea && ideaById(v.idea.id);
+  const mood = moodOf(v), adults = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H), cur = v.idea && ideaById(v.idea.id);
   const sel = whisperSel || {}, active = ideasOf().filter(I => I.st !== 'fin' && !I.bulo).length; // (los bulos de las redes no cuentan)
   const cards = Object.entries(IDEAS).map(([k, D]) => {
     let tgt = sel.k === k ? sel.tgt : undefined; if (tgt === undefined) tgt = whisperDefault(k, g, v);

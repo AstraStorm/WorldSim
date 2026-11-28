@@ -32,7 +32,7 @@ function updateBandits(dt){
     b.life ??= DAY_LEN * (5 + Math.random() * 4);
     if (!b.patrol && (b.life -= dt) <= 0) { b.dead = true; notify(`${capFirst(b.name)} levantan el campamento y se van de la comarca`, { x:b.cx, y:b.cy }); continue; }
     // La patrulla llega al cabo de un rato: combate
-    if (b.patrol && (b.patrol.t -= dt) <= 0) { const g = villageById(b.patrol.vid), sol = g ? villagers.filter(u => !u.dead && u.vid === g.id && u.weapon).slice(0, b.patrol.n) : [];
+    if (b.patrol && (b.patrol.t -= dt) <= 0) { const g = villageById(b.patrol.vid), sol = g ? villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.weapon).slice(0, b.patrol.n) : [];
       if (sol.length && Math.random() * (sol.length + b.men) < sol.length * 1.2) { b.dead = true; if (g) { g.food += b.loot; g.banditT = -1e9; } notify(`La patrulla de ${g ? g.name : '?'} desmantela el campamento de ${b.name}: ${b.men === 1 ? 'muere el último bandido' : `mueren los ${b.men} bandidos`}${b.loot ? ` y recupera ${Math.round(b.loot)} de comida y mercancías` : ''}`, { x:b.cx, y:b.cy }); }
       else { // la patrulla pierde, pero también cae alguno de la banda; si quedan muy pocos, se dispersan
         const lost = sol.slice(0, Math.random() < .5 ? 1 : 2); for (const u of lost) killVillager(u, 'bandidos'); b.patrol = null; b.men--; if (g) g.patrolCd = yearT + DAY_LEN * 1.5;

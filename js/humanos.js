@@ -26,9 +26,11 @@ function villageName(){
   return rnd1(VN_INI) + rnd1(VN_END) + ' ' + (vidSeq + 1);
 }
 // (con un índice: se llama miles de veces por paso; los pueblos solo se añaden o se cambia la lista entera)
-let vbiArr = null, vbiLen = -1, vbiMap = null;
-const villageById = id => { if (villages !== vbiArr || villages.length !== vbiLen) { vbiArr = villages; vbiLen = villages.length; vbiMap = new Map(); for (const g of villages) if (!vbiMap.has(g.id)) vbiMap.set(g.id, g); }
-  const g = vbiMap.get(id); return g && g.id === id ? g : villages.find(o => o.id === id); };
+let vbiArr = null, vbiLen = -1, vbiMap = null, vbiMiss = new Set();
+const villageById = id => { if (villages !== vbiArr || villages.length !== vbiLen) { vbiArr = villages; vbiLen = villages.length; vbiMap = new Map(); vbiMiss = new Set(); for (const g of villages) if (!vbiMap.has(g.id)) vbiMap.set(g.id, g); }
+  const g = vbiMap.get(id); if (g && g.id === id) return g;
+  if (vbiMiss.T !== yearT) { vbiMiss.clear(); vbiMiss.T = yearT; } if (vbiMiss.has(id)) return undefined; // (un pueblo que ya no existe: no se busca otra vez entre todos)
+  const r = villages.find(o => o.id === id); if (r) vbiMap.set(id, r); else vbiMiss.add(id); return r; };
 const fireXY = g => [g.fx * T + 2, g.fy * T + 2];
 // Cada uno tiene su sitio alrededor de la hoguera: si no, se amontonan todos en el mismo punto
 const fireSpot = (v, g) => { v.slotA ??= Math.random() * Math.PI * 2; return [g.fx * T + 2 + Math.cos(v.slotA) * 9, g.fy * T + 4 + Math.sin(v.slotA) * 6]; };
@@ -47,8 +49,15 @@ const bloqueMax = g => typeof industrial === 'function' && !industrial(g) ? (pop
 // Casas que pueden ganar una planta (de piedra a bloque, o un bloque que sube): las más cercanas a la plaza primero
 // Un bloque de pisos solo donde hay calle delante (o al lado): la casa tiene que dar a un camino
 const onStreet = i => { const x = i % W, y = (i / W) | 0; for (let yy = y - 1; yy <= y + 2; yy++) for (let xx = x - 4; xx <= x + 4; xx++) if (pathMap.has(yy * W + xx)) return true; return false; };
-const pisoCands = g => { const mx = bloqueMax(g); return housesOf(g).filter(i => { const t = bloqueTier(world.objs[i].key); return t >= 0 && t < mx && onStreet(i) && !villagers.some(u => u.task && u.task.k === 'pisos' && u.task.i === i); }).sort((a, b) => Math.hypot(a % W - g.fx, ((a / W) | 0) - g.fy) - Math.hypot(b % W - g.fx, ((b / W) | 0) - g.fy)); };
-const penAnimals = g => animals.filter(a => !a.dead && a.dom === g.id);
+// Lo que vale lo mismo para todo el pueblo durante un paso se calcula una vez (con miles de vecinos, cada uno lo repetía)
+const stepM = new Map(); let stepMT = null, stepMA = null;
+function stepMemo(key, fn){ if (stepMT !== yearT || stepMA !== villagers) { stepM.clear(); stepMT = yearT; stepMA = villagers; } let r = stepM.get(key); if (r === undefined) { r = fn(); stepM.set(key, r); } return r; }
+const pisoCands = g => {
+  const base = stepMemo('piso' + g.id, () => { const mx = bloqueMax(g); return housesOf(g).filter(i => { const t = bloqueTier(world.objs[i].key); return t >= 0 && t < mx && onStreet(i); }).sort((a, b) => Math.hypot(a % W - g.fx, ((a / W) | 0) - g.fy) - Math.hypot(b % W - g.fx, ((b / W) | 0) - g.fy)); });
+  if (!base.length) return base;
+  const busy = new Set(); for (const u of villagersOf(g.id)) if (u.task && u.task.k === 'pisos') busy.add(u.task.i); // (las obras en curso de su gente, en vivo)
+  return base.filter(i => !busy.has(i)); };
+const penAnimals = g => stepMemo('penA', () => { const m = new Map(); for (const a of animals) if (!a.dead && a.dom) { let L = m.get(a.dom); if (!L) m.set(a.dom, L = []); L.push(a); } return m; }).get(g.id)?.filter(a => !a.dead && a.dom === g.id) || []; // (agrupados una vez por paso)
 // Lo que cuesta un cercado: el primero, unas estacas y cuerda (5 de madera); los siguientes, 8
 const penCost = g => pensOf(g).length ? 8 : 5;
 // Los que se pueden sacrificar: adultos del cercado, ni caballos ni de una especie de la que solo queda la pareja
@@ -174,18 +183,21 @@ function routeTo(v, goal){
   return out;
 }
 // Caminos guardados: quien sale de la misma zona (4×4 casillas) hacia el mismo destino reutiliza la ruta que alguien
-// calculó hace poco (20 s de juego; los destinos imposibles, 6 s). Con fuego en el mapa no se guarda nada (cambia el paso)
+// calculó hace poco (20 s de juego; los destinos imposibles, 6 s). Con fuego en el mapa, una ruta guardada solo vale si no pisa nada que arda (y los destinos imposibles, solo 2 s)
 const routeC = new Map(); let routeCW = null, routeHits = 0, routeMiss = 0;
+// Presupuesto de búsquedas por paso: al caer la noche miles de vecinos piden camino a casa a la vez; pasado el
+// presupuesto, quien no tiene prisa espera un paso quieto y lo calcula en el siguiente (antes, el juego se paraba)
+let routeMs = 0; const ROUTE_BUDGET = 4, ROUTE_URGENT = new Set(['asalto', 'apagar', 'guardia', 'refugio', 'reprimir', 'golpe']);
+const routeWait = v => routeMs > ROUTE_BUDGET && !fires.size && v !== follow && !v.enemy && !v.foe && !(v.task && ROUTE_URGENT.has(v.task.k));
 { const base = routeTo; routeTo = function(v, goal){
-  if (fires.size) return base(v, goal);
   if (routeCW !== world) { routeC.clear(); routeCW = world; }
-  const sx = Math.floor(v.x / T), sy = Math.floor(v.y / T), key = `${v.swims !== false && !v.mount ? 1 : 0}${v.task && v.task.k === 'asalto' ? 'a' : ''}${v.born !== undefined && ageOf(v) < ADULT_H ? 'k' : ''}|${(sy >> 2) * W + (sx >> 2)}|${goal}`;
+  const sx = Math.floor(v.x / T), sy = Math.floor(v.y / T), key = `${v.swims !== false && !v.mount ? 1 : 0}${v.task && v.task.k === 'asalto' ? 'a' : ''}${v.born !== undefined && ageOf(v) < ADULT_H ? 'k' : ''}|${(sy >> 2) * W + (sx >> 2)}|${window.RC_EXACT ? goal : (((goal / W) | 0) >> 1) * W + ((goal % W) >> 1)}`; // (destino por bloques de 2×2 casillas: el último tramo va directo)
   const c = routeC.get(key);
-  if (c && yearT - c.t < (c.r ? 20 : 6) && yearT >= c.t) { routeHits++; if (!c.r) return null; const out = c.r.slice(); if (c.r.partial) out.partial = true; return out; }
+  if (c && yearT - c.t < (c.r ? 20 : 6) && yearT >= c.t && (c.r || c.g === goal) && !(fires.size && (c.r ? c.r.some(([px, py]) => fires.has(Math.floor(py / T) * W + Math.floor(px / T))) : yearT - c.t > 2))) { routeHits++; /* (con fuego en el mapa, solo si no pasa por donde arde) */ return c.r; } // (la misma lista, sin copiarla: quien la recorta, la copia antes)
   routeMiss++;
-  const r = base(v, goal);
+  const t0 = performance.now(), r = base(v, goal); routeMs += performance.now() - t0;
   if (routeC.size > 3000) routeC.delete(routeC.keys().next().value);
-  routeC.set(key, { t:yearT, r:r ? r.slice() : null }); if (r && r.partial) routeC.get(key).r.partial = true;
+  routeC.set(key, { t:yearT, r:r ? r.slice() : null, g:goal }); /* (que no haya camino, solo vale para ese destino exacto) */ if (r && r.partial) routeC.get(key).r.partial = true;
   return r;
 }; }
 // Con pasos largos (a x4-x5, o quien está fuera de la vista y piensa un paso sí y otro no), el movimiento se hace en
@@ -197,7 +209,7 @@ const routeC = new Map(); let routeCW = null, routeHits = 0, routeMiss = 0;
 // detalle de cada pisada, que nadie está mirando. Al acercar la cámara vuelven a caminar normal.
 const NO_ABS = new Set(['asalto', 'reprimir', 'protesta', 'apagar', 'guardia', 'jugar', 'atleta', 'nadar', 'correr', 'golpe', 'sacrificio', 'refugio', 'embarcar']);
 let absRect = null, absRectT = -1;
-const absOn = v => { if (!(gameSpeed >= 3) || window.ABS_OFF || villagers.length < 250 || v === follow || v.boat || v.mount || v.enemy || v.foe || (v.task && (NO_ABS.has(v.task.k) || v.task.a || v.task.target))) return false; /* (lo que persigue algo que se mueve, de verdad) */
+const absOn = v => { if (!(gameSpeed >= 3 || (zoom < WAVE_ZOOM && villagers.length > 1500)) || window.ABS_OFF || villagers.length < 250 || v === follow || v.boat || v.mount || v.enemy || v.foe || (v.task && (NO_ABS.has(v.task.k) || v.task.a || v.task.target))) return false; /* (lo que persigue algo que se mueve, de verdad) */
   if (zoom < 1) return true;
   if (absRectT !== yearT) { absRectT = yearT; absRect = visibleRect(); } const [x0, y0, x1, y1] = absRect; return v.x < x0 - 120 || v.x > x1 + 120 || v.y < y0 - 120 || v.y > y1 + 120; };
 { const base = vGo; vGo = function(v, x, y, dt, run){
@@ -206,6 +218,7 @@ const absOn = v => { if (!(gameSpeed >= 3) || window.ABS_OFF || villagers.length
   const tk = Math.floor(y / T) * W + Math.floor(x / T); let A = v.abs;
   if (!A || Math.hypot((tk % W) - (A.k % W), ((tk / W) | 0) - ((A.k / W) | 0)) > 2) {
     if (inWater(v.x, v.y)) return base(v, x, y, dt, run); // (nadando, mejor de verdad)
+    if (d > T * 2.5 && routeWait(v)) return false;
     const r = d > T * 2.5 ? routeTo(v, tk) : null;
     if (!r && d > T * 3) { v.abs = null; v.routeKey = null; return base(v, x, y, dt, run); } // (no hay forma de llegar: que lo resuelva el de siempre)
     const end = walkable(x, y) || !r || !r.length ? [x, y] : r[r.length - 1], pts = [[v.x, v.y], ...(r || []), end], cum = [0];
@@ -229,6 +242,7 @@ function vGo(v, x, y, dt, run){
   // o si se atasca; se sigue punto a punto y el último tramo va directo al destino
   const tk = Math.floor(y / T) * W + Math.floor(x / T);
   const far = v.routeKey == null || Math.hypot((tk % W) - (v.routeKey % W), ((tk / W) | 0) - ((v.routeKey / W) | 0)) > 2;
+  if ((far || v.reroute) && d > T * 2.5 && routeWait(v)) { v.moving = false; return false; } // (le toca esperar su turno de buscar camino)
   if (far || v.reroute) {
     v.routeKey = tk; v.reroute = false; v.route = d > T * 2.5 ? routeTo(v, tk) : null; v.ri = 0;
     // No hay forma de llegar: se da por imposible (y se apunta para no volver a elegirlo enseguida)
@@ -372,13 +386,21 @@ const farmable = (g, x, y, i) => (tileFree(x, y) || (fieldObjOk(i) && !WATER[wor
 // La gente de cada pueblo, agrupada una vez por paso (las tareas se leen en vivo, así que la cuenta es exacta)
 let byVidT = -1, byVidA = null, byVidN = -1, byVid = new Map();
 const villagersOf = id => { if (byVidT !== yearT || byVidA !== villagers || byVidN !== villagers.length) { byVidT = yearT; byVidA = villagers; byVidN = villagers.length; byVid = new Map(); for (const o of villagers) { let L = byVid.get(o.vid); if (!L) byVid.set(o.vid, L = []); L.push(o); } } return byVid.get(id) || []; };
-const busyWith = (g, job) => { let n = 0; for (const o of villagersOf(g.id)) if (!o.dead && o.vid === g.id && o.task && (o.task.k === job || o.task.job === job)) n++; return n; };
+const farmsByVid = id => stepMemo('farms', () => { const m = new Map(); for (const f of farmMap.values()) { let L = m.get(f.vid); if (!L) m.set(f.vid, L = []); L.push(f); } return m; }).get(id) || [];
+// (contados de una vez por pueblo: al elegir trabajo se pregunta por decenas de trabajos; la cuenta se rehace en cuanto
+// alguien recibe una tarea nueva, así que sigue siendo exacta para quien decide después)
+let busyGen = 0; const busyC = new Map();
+const busyWith = (g, job) => {
+  let c = busyC.get(g.id);
+  if (!c || c.gen !== busyGen || c.t !== yearT) { const m = new Map(); for (const o of villagersOf(g.id)) if (!o.dead && o.vid === g.id && o.task) { const k = o.task.k, j = o.task.job; m.set(k, (m.get(k) || 0) + 1); if (j && j !== k) m.set(j, (m.get(j) || 0) + 1); } busyC.set(g.id, c = { gen:busyGen, t:yearT, m }); }
+  return c.m.get(job) || 0; };
 // Cada uno a lo suyo: lo que es de otro oficio solo se hace muy de vez en cuando si en el pueblo ya hay quien lo tiene
 // (un pescador no se pone a cosechar habiendo agricultores); si no hay nadie de ese oficio, o hay hambre de verdad y
 // es un trabajo de comida, cualquiera echa una mano
 let JOB_OF = null;
 const FOOD_JOBS = new Set(['sembrar', 'arar', 'cosechar', 'campo', 'pescar', 'barca', 'cazar', 'bayas', 'capturar', 'cercar', 'matanza']);
-function oficioCount(g){ const c = g.ofC; if (c && c.t === yearT) return c.m; const m = {}; for (const u of villagers) if (!u.dead && u.vid === g.id && u.oficio) m[u.oficio] = (m[u.oficio] || 0) + 1; g.ofC = { t:yearT, m }; return m; }
+function oficioCount(g){ const c = g.ofC; if (c && yearT >= c.t && yearT - c.t < 1) return c.m; // (los oficios apenas cambian: se cuentan cada segundo de juego)
+  const m = {}; for (const u of villagersOf(g.id)) if (!u.dead && u.vid === g.id && u.oficio) m[u.oficio] = (m[u.oficio] || 0) + 1; g.ofC = { t:yearT, m }; return m; }
 function otherJob(v, k, ofc, hunger){
   if (!JOB_OF) { JOB_OF = {}; for (const [o, L] of Object.entries(OFICIOS)) for (const j of L) (JOB_OF[j] ||= []).push(o); }
   const owners = JOB_OF[k]; if (!owners) return 1; // (trabajo de todos: no es de ningún oficio)
@@ -392,7 +414,7 @@ function chooseJob(v, g){
   if (wantsShelter(v, g) && !(v.oficio === 'obrero' && inShift(g))) return 'refugio'; // (los obreros trabajan bajo techo: van aunque llueva)
   if (v.oficio === 'obrero' && crewShift(v, g)) return 'fabricar'; // los obreros, en su turno, a su fábrica (fabricas.js)
   if (guildStrike(v, g) && inShift(g)) return Math.random() < .5 ? 'ocio' : 'pasear'; // huelga del gremio (civilizacion.js) // llueve: a cubierto (lluvia.js)
-  const pop = popOf(g), houses = housesOf(g).length, farms = [...farmMap.values()].filter(f => f.vid === g.id);
+  const pop = popOf(g), houses = housesOf(g).length, farms = farmsByVid(g.id);
   const si = seasonInfo().i, J = [];
   const mine = OFICIOS[v.oficio] || [];
   const hunger = g.food < pop * .6, ofc = oficioCount(g);
@@ -402,7 +424,7 @@ function chooseJob(v, g){
   // Cuando las casas ya tienen dueño, cuántas se hacen depende de la política de vivienda del gobierno
   const needHouse = housingOn(g) ? houseNeed(g, pop) : houseCap(g) < pop + 4, spare = g.wood - (needHouse ? 4 + busyWith(g, 'construir') * 4 : 0);
   const L = lawsOf(g);
-  const soldiersJ = villagers.filter(u => u.vid === g.id && !u.dead && u.weapon).length, atWarJ = [...rels.values()].some(r => r.war && (r.war.att === nationOf(g).id || r.war.def === nationOf(g).id || r.war.att === g.id || r.war.def === g.id));
+  const soldiersJ = stepMemo('sol' + g.id, () => villagersOf(g.id).filter(u => u.vid === g.id && !u.dead && u.weapon).length), atWarJ = [...rels.values()].some(r => r.war && (r.war.att === nationOf(g).id || r.war.def === nationOf(g).id || r.war.att === g.id || r.war.def === g.id));
   const huts = housesOf(g).filter(i => world.objs[i].key === 'house:hut');
   add('ampliar', needHouse && huts.length && g.stone >= 7 && g.wood >= 1 && busyWith(g, 'ampliar') < 2 ? (g.noSite ? 12 : 3) : 0);
   // Sin sitio para más casas y ya en la era industrial: las casas de piedra del centro se cambian por bloques de pisos
@@ -432,13 +454,13 @@ function chooseJob(v, g){
   add('taberna', !hasTavern(g) && houses >= 4 && pop >= 16 && wellsOf(g).length && g.wood >= 12 && g.stone >= 4 && !busyWith(g, 'taberna') ? 3.5 : 0);
   // El gran templo: con templo ya hecho, mucha fe y mucha piedra (más si es teocracia)
   add('escuela', !hasSchool(g) && (g.know || {}).escritura && g.hall != null && pop >= 16 && (g.wood >= 12 && g.stone >= 6 || g.wood >= 22) && !busyWith(g, 'escuela') ? (hasLaw(g, 'educacion') ? 9 : pop >= 20 ? 8 : 4.5) : 0); // un pueblo grande sin escuela se queda atrás (sin escuela no hay universidad) // (sin piedra, toda de madera: más cara) // con la ley de educación, con más prisa
-  add('enseñar', hasSchool(g) && v.oficio === 'maestro' && !isFreeDay(g) && villagers.some(u => !u.dead && u.vid === g.id && u.task && u.task.k === 'clase') ? 6 : 0);
+  add('enseñar', hasSchool(g) && v.oficio === 'maestro' && !isFreeDay(g) && villagersOf(g.id).some(u => !u.dead && u.vid === g.id && u.task && u.task.k === 'clase') ? 6 : 0);
   add('catedral', g.faith && g.temple != null && world.objs[g.temple] && !hasCathedral(g) && pop >= 20 && g.stone >= 30 && g.wood >= 15 && (g.devotion || 0) >= 3 && !busyWith(g, 'catedral') ? (2 + Math.min(4, (g.devotion || 0) * .2)) * (regimeOf(g) === 'teocracia' ? 2 : 1) : 0);
-  add('explorar', hasPaper(g) && pop >= 8 && !(g.noExplore > yearT) && travelers.filter(t => t.kind === 'expedicion' && t.from === g.id).length < Math.max(1, villagers.filter(u => !u.dead && u.vid === g.id && u.oficio === 'cartógrafo').length) && !busyWith(g, 'explorar') ? (v.oficio === 'cartógrafo' ? 8 : .5) * ((g.expeditions || 0) < 3 ? 2 : 1) : 0);
+  add('explorar', hasPaper(g) && pop >= 8 && !(g.noExplore > yearT) && travelers.filter(t => t.kind === 'expedicion' && t.from === g.id).length < Math.max(1, villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.oficio === 'cartógrafo').length) && !busyWith(g, 'explorar') ? (v.oficio === 'cartógrafo' ? 8 : .5) * ((g.expeditions || 0) < 3 ? 2 : 1) : 0);
   add('tazas', g.market != null && world.objs[g.market] && (g.cups || 0) < 6 + pop && g.wood >= 4 && !busyWith(g, 'tazas') ? ((g.cups || 0) < 3 ? 3 : 1.2) : 0);
   add('teatro', !hasTheater(g) && g.hall != null && pop >= 22 && g.stone >= 8 && g.wood >= 15 && !busyWith(g, 'teatro') ? 3 : 0);
   add('coliseo', !hasColiseum(g) && g.hall != null && pop >= 24 && g.stone >= 18 && g.wood >= 10 && !busyWith(g, 'coliseo') ? (['monarquia', 'dictadura', 'fascismo'].includes(regimeOf(g)) ? 3 : 1.5) : 0);
-  const sickN = villagers.filter(u => !u.dead && u.vid === g.id && u.sick).length;
+  const sickN = stepMemo('sick' + g.id, () => villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.sick).length);
   add('curar', sickN && busyWith(g, 'curar') < 2 ? (v.oficio === 'curandero' ? 8 : 1.5) : 0);
   add('herreria', !hasForge(g) && (g.iron || 0) >= 5 && g.wood >= 10 && g.stone >= 10 && g.hall != null && !busyWith(g, 'herreria') ? 5 : 0);
   const noTala = ((g.taboo || {}).talar || 0) > yearT;
@@ -605,7 +627,7 @@ function setupTask(v, g, job){
     }
     case 'construir': {
       const p = bestSite(v, g, 'casa');
-      if (!p) { g.noSite = yearT + 40; return null; } // no cabe otra casa: un rato ampliarán las que hay
+      if (!p) { if (!siteDeferred) g.noSite = yearT + 40; return null; } // no cabe otra casa: un rato ampliarán las que hay (si no es que aún no le tocaba buscar)
       return { k:job, i:p[1] * W + p[0], x:p[0] * T + 2, y:(p[1] + 1) * T + 3 };
     }
     case 'pisos': { const hs = pisoCands(g); if (!hs.length) return null; const i = hs[0], sb = standBy(i); return sb ? { k:job, i, x:sb[0], y:sb[1] } : null; }
@@ -661,7 +683,7 @@ function setupTask(v, g, job){
     case 'ir_taberna': { const sb = hasTavern(g) && standBy(g.tavern); return sb ? { k:job, x:sb[0] + (Math.random() - .5) * 14, y:sb[1] + 2 + Math.random() * 5 } : null; }
     case 'teatro': case 'coliseo': { const p = bestSite(v, g, job); return p ? { k:job, i:p[1] * W + p[0], x:p[0] * T + 2, y:(p[1] + 1) * T + 3 } : null; }
     case 'ver_teatro': case 'ver_coliseo': { const b = job === 'ver_teatro' ? g.theater : g.coliseum, sb = b != null && world.objs[b] && standBy(b); return sb ? { k:job, x:sb[0] + (Math.random() - .5) * 24, y:sb[1] + 2 + Math.random() * 6 } : null; }
-    case 'curar': { const s0 = villagers.filter(u => !u.dead && u.vid === g.id && u.sick && !(u.cared > yearT)).sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0]; return s0 ? { k:job, pat:s0, x:s0.x, y:s0.y } : null; }
+    case 'curar': { const s0 = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && u.sick && !(u.cared > yearT)).sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0]; return s0 ? { k:job, pat:s0, x:s0.x, y:s0.y } : null; }
     case 'hospital': { const p = bestSite(v, g, job); return p ? { k:job, i:p[1] * W + p[0], x:p[0] * T + 2, y:(p[1] + 1) * T + 3 } : null; }
     case 'curarse': { const sb = hasHosp(g) && standBy(g.hospital); return sb ? { k:job, x:sb[0], y:sb[1] } : null; }
     case 'herreria': { const p = bestSite(v, g, job); return p ? { k:job, i:p[1] * W + p[0], x:p[0] * T + 2, y:(p[1] + 1) * T + 3 } : null; }
@@ -909,7 +931,7 @@ function runTask(v, g, dt){
     }; break;
     case 'arma': v.actT = 5; v.onDone = () => {
       if (v.weapon) return;
-      const mine = villagers.filter(u => u.vid === g.id && !u.dead), spears = mine.filter(u => u.weapon === 'lanza').length, bows = mine.filter(u => u.weapon === 'arco').length;
+      const mine = villagersOf(g.id).filter(u => u.vid === g.id && !u.dead), spears = mine.filter(u => u.weapon === 'lanza').length, bows = mine.filter(u => u.weapon === 'arco').length;
       const melee = mine.filter(u => u.weapon === 'lanza' || u.weapon === 'espada').length, ranged = mine.filter(u => isRanged(u.weapon)).length, forge = hasForge(g);
       if (ranged >= melee || g.wood < 2) {
         if (forge && (g.iron || 0) >= 2 && g.wood >= 1) { g.iron -= 2; g.wood -= 1; v.weapon = 'espada'; gearMsg(g, 'espada'); }
@@ -1173,7 +1195,7 @@ function runTask(v, g, dt){
       notify(`En ${g.name} abren una escuela: los niños aprenderán lo que saben los mayores`, { x:x * T, y:y * T });
     }; break;
     case 'enseñar': v.actT = 10; v.dir = -1; v.onDone = () => { // el maestro enseña a los que están en clase
-      for (const u of villagers) if (!u.dead && u.vid === g.id && u.task && u.task.k === 'clase' && Math.hypot(u.x - v.x, u.y - v.y) < 50) u.edu = Math.min(1, (u.edu || 0) + .06);
+      for (const u of villagersOf(g.id)) if (!u.dead && u.vid === g.id && u.task && u.task.k === 'clase' && Math.hypot(u.x - v.x, u.y - v.y) < 50) u.edu = Math.min(1, (u.edu || 0) + .06);
       if (Math.random() < .3) floats.push({ x:v.x, y:v.y - 12, txt:['a, b, c…', '2 + 2 = 4', 'el río va al mar', '¡atención!'][Math.floor(Math.random() * 4)], col:'#c8e0f0', life:0 });
     }; break;
     case 'clase': v.actT = 10 + Math.random() * 5; v.dir = 1; v.onDone = () => { // en clase: algo se aprende aunque no esté el maestro
@@ -1275,8 +1297,8 @@ function releaseTask(v){ const t = v.task; if (t && t.farm) t.farm.claim = false
 // Parcelas de plantar: el primer hueco libre (en el bayal, o en la arboleda si allí ya han talado)
 function plotSlot(g, key){
   const pl = g[key]; if (!pl) return null;
-  pl.slots = pl.slots.filter(i => !plazaSet.has(i) && !pathMap.has(i) && !farmMap.has(i) && !wallSet.has(i) && !bridgeSet.has(i)); // si algo ha ocupado un hueco, ese ya no se planta
-  const taken = new Set(); for (const u of villagers) if (u.task && u.task.k === 'plantar') taken.add(u.task.i);
+  if (stepMemo('slot' + key + g.id, () => (pl.slots = pl.slots.filter(i => !plazaSet.has(i) && !pathMap.has(i) && !farmMap.has(i) && !wallSet.has(i) && !bridgeSet.has(i)), 1))); // si algo ha ocupado un hueco, ese ya no se planta (una vez por paso)
+  const taken = new Set(); for (const u of villagersOf(g.id)) if (u.task && u.task.k === 'plantar') taken.add(u.task.i);
   for (const i of pl.slots) if (!world.objs[i] && !taken.has(i) && !WATER[world.biome[i]] && !underBuilding(g, i % W, (i / W) | 0)) return i;
   return null;
 }
@@ -1303,15 +1325,15 @@ function updateSieges(dt){
     const a = villageById(S.att), d = villageById(S.def), r = a && d && rels.get(relKey(a, d));
     if (S.hp <= 0) { S.dead = true; addEffect(S.x, S.y, 'poof'); if (d) notify(`Los de ${d.name} destruyen una catapulta de ${a ? a.name : 'sus enemigos'}`, { x:S.x, y:S.y }); continue; }
     // Sin soldados que la protejan, se queda sola: al rato los defensores se la llevan (y la guardan para defenderse)
-    if (!villagers.some(u => !u.dead && u.vid === S.att && u.task && u.task.k === 'asalto' && Math.hypot(u.x - S.x, u.y - S.y) < 40 * T)) {
+    if (!villagersOf(S.att).some(u => !u.dead && u.vid === S.att && u.task && u.task.k === 'asalto' && Math.hypot(u.x - S.x, u.y - S.y) < 40 * T)) {
       if ((S.alone = (S.alone || 0) + dt) > 20) { S.dead = true; if (d) { d.siege = (d.siege || 0) + 1; notify(`Los de ${d.name} capturan una catapulta abandonada de ${a ? a.name : 'sus enemigos'} y la guardan para defenderse`, { x:S.x, y:S.y }); } continue; }
     } else S.alone = 0;
     if (!a || !d || !r || !r.war) { S.dead = true; continue; }
-    for (const u of villagers) if (!u.dead && u.vid === d.id && u.weapon && Math.hypot(u.x - S.x, u.y - S.y) < (isRanged(u.weapon) ? 32 : 8)) S.hp -= dt * (isRanged(u.weapon) ? .015 : .05); // los defensores la atacan
+    for (const u of villagersOf(d.id)) if (!u.dead && u.vid === d.id && u.weapon && Math.hypot(u.x - S.x, u.y - S.y) < (isRanged(u.weapon) ? 32 : 8)) S.hp -= dt * (isRanged(u.weapon) ? .015 : .05); // los defensores la atacan
     // Camino por tierra (como los soldados): hasta cerca del pueblo; si está amurallado, hasta donde se pueda llegar
     if (!S.route && !S.noRoute) {
       const ad = Math.hypot(a.fx - d.fx, a.fy - d.fy) || 1;
-      for (const k of [11, 18, 26, 34]) { const gx = Math.round(d.fx + (a.fx - d.fx) / ad * Math.min(k, ad - 1)), gy = Math.round(d.fy + (a.fy - d.fy) / ad * Math.min(k, ad - 1)); S.route = routeTo({ x:S.x, y:S.y, swims:false, task:{ k:'asalto' } }, gy * W + gx); if (S.route) break; }
+      for (const k of [11, 18, 26, 34]) { const gx = Math.round(d.fx + (a.fx - d.fx) / ad * Math.min(k, ad - 1)), gy = Math.round(d.fy + (a.fy - d.fy) / ad * Math.min(k, ad - 1)); S.route = routeTo({ x:S.x, y:S.y, swims:false, task:{ k:'asalto' } }, gy * W + gx); if (S.route) { S.route = S.route.slice(); break; } }
       if (!S.route) S.noRoute = true;
     }
     if (S.route && S.route.length) {
@@ -1374,3 +1396,5 @@ function formSlot(form, k, n = 12){
   const h = Math.ceil(k / 2), side = k % 2 ? -1 : 1;
   return form === 'línea' ? [.4, side * h] : [h, side * h * .9]; // cuña
 }
+// Quien recibe una tarea (desde cualquier sitio) invalida la cuenta de ocupados de su pueblo (busyWith)
+{ const base = setupTask; setupTask = function(){ const r = base.apply(this, arguments); busyGen++; return r; }; }

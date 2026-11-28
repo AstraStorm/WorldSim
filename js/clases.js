@@ -36,7 +36,7 @@ function classOf(v, g){
 const classCache = new WeakMap();
 function classesOf(g){
   let C = classCache.get(g); if (C && performance.now() - C.t < 4000) return C;
-  const set = classSet(g), map = new Map(), n = nationOf(g), ppl = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H);
+  const set = classSet(g), map = new Map(), n = nationOf(g), ppl = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H);
   const has = k => set.find(c => c[0] === k), by = k => has(k) || set[set.length - 1];
   const rich = ppl.slice().sort((a, b) => (b.money || 0) - (a.money || 0)), rank = new Map(rich.map((u, i) => [u, i / Math.max(1, rich.length - 1)]));
   const gi = typeof govIdeo === 'function' ? govIdeo(g) : 0;

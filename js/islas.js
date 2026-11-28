@@ -71,7 +71,7 @@ function islandArrive(t, g){
   if (t.all) {
     const old = g.name; c.name = old; c.flag = g.flag; c.flagUrl = g.flagUrl; c.regime = g.regime; c.parties = g.parties; c.ruling = g.ruling; c.leader = g.leader && !g.leader.dead ? g.leader : c.leader;
     if (nationOf(g) !== g) c.nation = g.nation; else for (const o of villages) if (o.nation === g.id) o.nation = c.id; // si era capital, la capital es ahora el pueblo nuevo
-    for (const u of villagers) if (!u.dead && u.vid === g.id) { u.vid = c.id; u.home = null; } // los rezagados también
+    for (const u of villagersOf(g.id)) if (!u.dead && u.vid === g.id) { u.vid = c.id; u.home = null; } // los rezagados también
     g.moving = false;
     setTimeout(() => notify(`${old} se instala en su nueva tierra al otro lado del mar: la isla queda abandonada`, { x:c.fx * T, y:c.fy * T }), 3500);
   } else {

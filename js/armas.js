@@ -12,7 +12,7 @@ SYSTEMS.push(dt => {
   if (!world || (gunT -= dt) > 0) return; gunT = 8;
   for (const g of liveTowns()) {
     if (!knowsSci(g, 'combustion') || !hasForge(g) || (g.iron || 0) < 2) continue;
-    const u = villagers.find(v => !v.dead && v.vid === g.id && (v.weapon === 'arco' || v.weapon === 'ballesta') && !v.away); if (!u) continue;
+    const u = villagersOf(g.id).find(v => !v.dead && v.vid === g.id && (v.weapon === 'arco' || v.weapon === 'ballesta') && !v.away); if (!u) continue;
     g.iron -= 2; u.weapon = u.mount ? 'pistola' : 'mosquete'; floats.push({ x:u.x, y:u.y - 12, txt:GEAR_TXT[u.weapon], col:'#c8d0dc', life:0 });
     if (!g.gunMsg) { g.gunMsg = true; notify(`En la herrería de ${g.name} forjan los primeros mosquetes: sus soldados ya disparan con pólvora`, { x:u.x, y:u.y }); }
   }

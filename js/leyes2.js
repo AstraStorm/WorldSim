@@ -45,7 +45,7 @@ Object.assign(TREATY, {
   const ts = treatiesOf(r), has = k => ts.some(t => t.k === k);
   // Sus efectos
   if (has('aduana')) { for (const g of [a, b]) { const ec = ecOf(g); if (ec) ec.treas += .3; } r.v = Math.min(100, r.v + .1); }
-  if (has('estudiantes')) { r.v = Math.min(100, r.v + .15); for (const g of [a, b]) for (const u of villagers) if (!u.dead && u.vid === g.id && ageOf(u) < ADULT_H * 1.5 && Math.random() < .05) u.edu = Math.min(1, (u.edu || 0) + .03); }
+  if (has('estudiantes')) { r.v = Math.min(100, r.v + .15); for (const g of [a, b]) for (const u of villagersOf(g.id)) if (!u.dead && u.vid === g.id && ageOf(u) < ADULT_H * 1.5 && Math.random() < .05) u.edu = Math.min(1, (u.edu || 0) + .03); }
   if (has('aguas')) { r.v = Math.min(100, r.v + .1); for (const [x, y] of [[a, b], [b, a]]) if (typeof sedNow === 'function' && sedNow(x) && (y.jars || 0) > 4) { const n = Math.min(4, y.jars - 4); y.jars -= n; x.jars = (x.jars || 0) + n; } }
   if (has('naval')) { r.v = Math.min(100, r.v + .1); for (const g of [a, b]) g.piracyGuard = yearT + DAY_LEN; }
   // Firmarlos (de vez en cuando, si tiene sentido)

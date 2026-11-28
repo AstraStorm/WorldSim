@@ -157,7 +157,7 @@ function startMatch(home, away){
     for (const p of [c.bench, c.coach]) { const u = byPid(p); if (!freeFor(u)) continue; if (c === A0) u.matchHome = [u.x, u.y]; releaseTask(u); if (u.actT > 0) { u.actT = 0; u.onDone = null; } u.x = c === A0 ? cx + side * 14 : u.x; u.y = c === A0 ? (r.y1 + 2) * T : u.y; u.task = { k:'espectador', x:cx + side * (p === c.coach ? 18 : 12), y:(r.y1 + 2) * T + 2, until }; }
   }
   // Público del pueblo local, alrededor del campo
-  const off = payTickets(home, villagers.filter(u => !u.dead && u.vid === home.id && freeFor(u) && !teams.has(u) && (!u.task || ['ocio', 'pasear'].includes(u.task.k) || !inShift(home))).slice(0, 12), 'partido', H0);
+  const off = payTickets(home, villagersOf(home.id).filter(u => !u.dead && u.vid === home.id && freeFor(u) && !teams.has(u) && (!u.task || ['ocio', 'pasear'].includes(u.task.k) || !inShift(home))).slice(0, 12), 'partido', H0);
   for (const u of off) { const a = Math.random() * Math.PI * 2; releaseTask(u); if (u.actT > 0) { u.actT = 0; u.onDone = null; } u.task = { k:'espectador', x:cx + Math.cos(a) * (home.pitch.w * T / 2 + 6), y:cy + Math.sin(a) * (home.pitch.h * T / 2 + 5), until }; }
   ballGames.push({ vid:home.id, ps:[...hs, ...as], teams, x:cx + 2, y:cy + 3, vx:0, vy:0, r, until, goals:[0, 0], match:{ home:home.id, away:away.id } });
   notify(`¡Partido! ${H0.name} contra ${A0.name}, en el campo de ${home.name}`, { x:cx, y:cy }); snd('horn', cx, cy);
@@ -234,7 +234,7 @@ function ticketPolicyTick(g){
   if (!g.coin || !(g.pitch || g.track) || hasLaw(g, 'entradas_gratis')) return;
   if ((g.tpT = (g.tpT ?? DAY_LEN) - 10) > 0) return; g.tpT = DAY_LEN;
   const at = { x:g.fx * T, y:g.fy * T }, lvl = ticketLvl(g), out = (g.tkOut || 0) / Math.max(1, g.tkSeen || 0), ec = ecOf(g), ideo = govIdeo(g);
-  const adults = villagers.filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H), poor = adults.filter(u => (u.money || 0) < ticketPrice(g) * 3).length / Math.max(1, adults.length);
+  const adults = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && ageOf(u) >= ADULT_H), poor = adults.filter(u => (u.money || 0) < ticketPrice(g) * 3).length / Math.max(1, adults.length);
   const angry = lvl > 0 && (out > .35 || poor > .5); g.tkSeen = g.tkOut = 0;
   if (angry) { g.ticketGrief = yearT + DAY_LEN * 1.5; g.anger = (g.anger || 0) + 2; if (!g.tkMsgT || yearT - g.tkMsgT > DAY_LEN * 3) { g.tkMsgT = yearT; notify(`En ${g.name} se quejan: las entradas para ver deporte están carísimas${out > .35 ? ` (${Math.round(out * 100)} % se quedan fuera)` : ''}`, at); } }
   let to = lvl, why = '';
@@ -314,7 +314,7 @@ function sportAt(sx, sy){
 }
 // Pestaña «Deportes» de la ficha del pueblo
 function sportsTab(g){
-  const S = sportsOf(g), C = g.club, ps = villagers.filter(u => !u.dead && u.vid === g.id), bar = (f, c) => `<span class="sbar2"><i style="width:${Math.round((f || 0) * 100)}%;background:${c}"></i></span>`;
+  const S = sportsOf(g), C = g.club, ps = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id), bar = (f, c) => `<span class="sbar2"><i style="width:${Math.round((f || 0) * 100)}%;background:${c}"></i></span>`;
   const fac = Object.keys(SPORT_NAME).map(k => `<div class="kv"><span>${k === 'futbol' ? '⚽' : k === 'natacion' ? '🏊' : '🏃'} ${k === 'futbol' ? 'Campo de fútbol' : k === 'natacion' ? 'Piscina' : 'Pista de atletismo'}</span><b>${S[k] ? 'construida' : `<span class="muted">falta (${SPORT_COST[k].pop} habitantes, ${SPORT_COST[k].wood} madera${SPORT_COST[k].stone ? `, ${SPORT_COST[k].stone} piedra` : ''})</span>`}</b></div>`).join('');
   let club = '';
   if (C) {

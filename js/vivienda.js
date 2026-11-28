@@ -10,8 +10,24 @@ const deedsOf = g => g.deeds ||= {};
 const deedOf = (g, h) => deedsOf(g)[h];
 const housingOn = g => !!(g && g.coin && g.housing);
 const familyOf = (a, b) => a === b || [...(a.partners || []), ...(a.parents || []), ...(a.kids || [])].includes(b);
-function peopleByPid(g){ const m = new Map(); for (const u of villagers) if (!u.dead && u.vid === g.id) m.set(pidOf(u), u); return m; }
-const residentsOf = h => villagers.filter(u => !u.dead && u.home === h);
+// Índices por paso de simulación (con miles de vecinos, recorrer a todos por cada casa y cada persona hundía los fps):
+// se rehacen cuando avanza el tiempo, cambia la lista de vecinos o pasa medio segundo real
+const IDX_REAL = 500;
+const idxStale = c => !c || c.t !== yearT || c.vs !== villagers || c.n !== villagers.length || performance.now() - c.at > IDX_REAL;
+const _byPid = new Map();
+function peopleByPid(g){
+  let c = _byPid.get(g.id);
+  if (!c || c.vs !== villagers || performance.now() - c.at > IDX_REAL) { const m = new Map(); for (const u of villagersOf(g.id)) if (!u.dead && u.vid === g.id) m.set(pidOf(u), u); _byPid.set(g.id, c = { t:yearT, vs:villagers, n:villagers.length, at:performance.now(), m }); }
+  return c.m;
+}
+let _res = null;
+function resIndex(){
+  if (idxStale(_res)) { const m = new Map(); for (const u of villagers) if (!u.dead && u.home != null) { let a = m.get(u.home); if (!a) m.set(u.home, a = []); a.push(u); } _res = { t:yearT, vs:villagers, n:villagers.length, at:performance.now(), m }; }
+  return _res.m;
+}
+// Quien se muda dentro del mismo paso entra en el índice al momento (las salidas se filtran al leer)
+function resMoved(v){ if (!_res || v.home == null || v.dead) return; let a = _res.m.get(v.home); if (!a) _res.m.set(v.home, a = []); if (!a.includes(v)) a.push(v); }
+const residentsOf = h => { const a = resIndex().get(h); return a ? a.filter(u => !u.dead && u.home === h) : []; };
 const ownedBy = (g, v) => housesOf(g).filter(h => { const d = deedOf(g, h); return d && d.o === pidOf(v); });
 const forSaleOf = g => housesOf(g).filter(h => { const d = deedOf(g, h); return d && d.o === FOR_SALE; });
 // Precio de una casa: unos 2 días de sueldo medio, más de lo que suele ahorrar la gente (la de piedra, la mitad más); sube cuanta más gente se queda sin casa y con el libre mercado
@@ -43,7 +59,7 @@ function houseNeed(g, pop){
 }
 function houseNeed0(g, pop){
   if (hasLaw(g, 'vivienda_publica') || hasLaw(g, 'estatal')) return houseCap(g) < pop + 8; // el gobierno construye de sobra
-  const ppl = villagers.filter(u => !u.dead && u.vid === g.id), demand = buyersOf(g, ppl).length - forSaleOf(g).length - busyWith(g, 'construir');
+  const ppl = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id), demand = buyersOf(g, ppl).length - forSaleOf(g).length - busyWith(g, 'construir');
   if (hasLaw(g, 'mercado_vivienda')) return demand > 0; // solo se construye lo que alguien va a comprar
   return houseCap(g) < pop + 2 || demand > 0;
 }
@@ -64,16 +80,16 @@ function canLive(v, g, h, byPid){
 // Los niños viven con sus padres aunque la casa esté llena (se apretujan); los huérfanos los acoge la casa con más sitio, sin pagar
 function kidHome(v, hs){
   const p = (v.parents || []).find(u => !u.dead && u.vid === v.vid && u.home != null && hs.includes(u.home));
-  if (p) return v.home = p.home;
+  if (p) { v.home = p.home; resMoved(v); return v.home; }
   if ((v.parents || []).some(u => !u.dead && u.vid === v.vid)) return v.home = null; // sus padres tampoco tienen casa: con ellos, a la hoguera
   if (v.home != null && hs.includes(v.home)) return v.home;
   let best = null, bf = -Infinity; for (const h of hs) { const f = houseRoom(h) - residentsOf(h).length; if (f > bf) { bf = f; best = h; } }
-  return v.home = best;
+  v.home = best; resMoved(v); return best;
 }
 // Cuando alguien consigue casa, sus hijos pequeños se van con él
 function bringKids(v, hs){
   if (v.home == null) return;
-  for (const k of v.kids || []) if (!k.dead && k.vid === v.vid && ageOf(k) < ADULT_H && (k.home == null || !hs.includes(k.home) || !(k.parents || []).some(u => !u.dead && u.home === k.home))) k.home = v.home;
+  for (const k of v.kids || []) if (!k.dead && k.vid === v.vid && ageOf(k) < ADULT_H && (k.home == null || !hs.includes(k.home) || !(k.parents || []).some(u => !u.dead && u.home === k.home))) { k.home = v.home; resMoved(k); }
 }
 // Casa donde duerme cada uno con el mercado de la vivienda: la suya, la de su familia, una pública y, si no, el alquiler más barato.
 // Si aparece algo mejor que lo que tiene (se compra una casa, su familia se muda), se cambia
@@ -95,7 +111,7 @@ function homeMarket(v, g){
     if (h === v.home || residentsOf(h).length >= houseRoom(h)) continue;
     const s = score(h); if (s < bs - .5) { bs = s; best = h; } // solo se muda si sale ganando de verdad
   }
-  v.home = best; bringKids(v, hs);
+  v.home = best; resMoved(v); bringKids(v, hs);
   return best;
 }
 // Cómo vive cada uno (para su ficha)

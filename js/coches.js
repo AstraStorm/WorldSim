@@ -91,7 +91,7 @@ SYSTEMS.push(dt => { try {
   }
   if (half) for (const n of [...new Set(liveTowns().map(nationOf))]) fuelPrices(n);
 } catch (e) { console.error(e); } });
-const carOwners = g => villagers.filter(v => !v.dead && v.vid === g.id && v.car);
+const carOwners = g => villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && v.car);
 // Qué coche: la marca (de su nación si fabrica; si no, importada de quien comercia con ellos) y el modelo según el bolsillo
 function pickCar(v, g){
   const n = nationOf(g), mine = natBrands(n), mix = g.carMix || {}, tot = Object.values(mix).reduce((s, x) => s + x, 0);
@@ -198,12 +198,14 @@ if (typeof MOMENTS !== 'undefined') { MOMENTS.unshift([/la gasolina sube/i, 'gas
 
 // ---- Dibujo: el tráfico, la gasolinera con sus precios y el letrero de la marca ----
 // Los coches salen en blanco en la hoja: se pintan del color de cada uno (solo la carrocería, no los cristales ni las luces)
-const carTint = new Map();
+const carTint = new Map(), carBase = new WeakMap();
 function carSprite(t, dir, col){
   const key = t + ':' + dir + ':' + col; if (carTint.has(key)) return carTint.get(key);
   const f = artFrame(`car:${t}:${dir}`); if (!f) return null;
-  const c = document.createElement('canvas'); c.width = f.width; c.height = f.height; const x = c.getContext('2d'); x.drawImage(f, 0, 0);
-  const im = x.getImageData(0, 0, c.width, c.height), d = im.data, n = parseInt(CAR_COLS[col].slice(1), 16), cr = n >> 16, cg = (n >> 8) & 255, cb = n & 255;
+  // (los píxeles de cada dibujo se leen una sola vez: leer de un lienzo de la tarjeta gráfica para cada color paraba el juego)
+  let bd = carBase.get(f); if (!bd) { const b = document.createElement('canvas'); b.width = f.width; b.height = f.height; const bx = b.getContext('2d', { willReadFrequently:true }); bx.drawImage(f, 0, 0); bd = bx.getImageData(0, 0, b.width, b.height); carBase.set(f, bd); }
+  const c = document.createElement('canvas'); c.width = f.width; c.height = f.height; const x = c.getContext('2d');
+  const im = new ImageData(new Uint8ClampedArray(bd.data), bd.width, bd.height), d = im.data, n = parseInt(CAR_COLS[col].slice(1), 16), cr = n >> 16, cg = (n >> 8) & 255, cb = n & 255;
   for (let k = 0; k < d.length; k += 4) { if (!d[k + 3]) continue; const r = d[k], g = d[k + 1], b = d[k + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
     if (mx - mn < 26 && mx > 120) { const l = mx / 255; d[k] = cr * l; d[k + 1] = cg * l; d[k + 2] = cb * l; } } // (gris claro = chapa)
   x.putImageData(im, 0, 0); c.ax = f.ax; carTint.set(key, c); return c;

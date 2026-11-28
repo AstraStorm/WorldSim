@@ -81,7 +81,7 @@ const isParado = v => !!(v.parado && v.parado.until > yearT);
 function layoffTick(n){
   const C = n.cycle; if (!C) return;
   for (const g of natTowns(n)) {
-    const ps = villagers.filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && !v.away);
+    const ps = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id && ageOf(v) >= ADULT_H && !v.away);
     if (C.v < -.3) {
       const k = Math.max(0, Math.round(ps.length * (-C.v - .2) * .05)), pool = ps.filter(v => !isParado(v) && v !== g.leader && ['obrero', 'oficinista', 'comerciante', 'mercader', 'constructor'].includes(v.oficio));
       for (let i = 0; i < k && pool.length; i++) { const u = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; fireWorker(g, u, 'la crisis'); }

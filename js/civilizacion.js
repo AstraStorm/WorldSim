@@ -177,7 +177,7 @@ function goldRushTick(){
 // (desde civTick de cada pueblo) el oro da dinero mientras dura; cuando se agota, la gente se va
 function goldTick(g){
   const R = g.goldRush; if (!R) return; const ec = ecOf(g);
-  if (yearT < R.until) { if (ec) ec.treas += Math.round(popOf(g) * .4 * ec.P); g.trades = (g.trades || 0) + 1; for (const u of villagers) if (!u.dead && u.vid === g.id && Math.random() < .3) u.money = (u.money || 0) + 2; }
+  if (yearT < R.until) { if (ec) ec.treas += Math.round(popOf(g) * .4 * ec.P); g.trades = (g.trades || 0) + 1; for (const u of villagersOf(g.id)) if (!u.dead && u.vid === g.id && Math.random() < .3) u.money = (u.money || 0) + 2; }
   else if (!R.over) { R.over = true; g.anger = (g.anger || 0) + 40; notify(`Se agota el oro en ${g.name}: muchos buscadores hacen las maletas`, { x:g.fx * T, y:g.fy * T }); }
 }
 // Pico y pala junto al pueblo minero mientras dura la fiebre

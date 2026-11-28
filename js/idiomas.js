@@ -96,7 +96,7 @@ function placeName(g){
 // La lengua principal del pueblo (la materna de la mayoría); si es una tribu nueva, la suya propia
 function villageLang(g){
   if (g.lang == null || !langList()[g.lang]) { // si su gente ya habla una (pueblo que se separa de otro), esa; si no, una nueva
-    const cnt = new Map(); for (const v of villagers) if (!v.dead && v.vid === g.id && v.langs) { const n = nativeOf(v); if (n != null && langList()[n]) cnt.set(n, (cnt.get(n) || 0) + 1); }
+    const cnt = new Map(); for (const v of villagersOf(g.id)) if (!v.dead && v.vid === g.id && v.langs) { const n = nativeOf(v); if (n != null && langList()[n]) cnt.set(n, (cnt.get(n) || 0) + 1); }
     let best = null, bn = 0; for (const [k, c] of cnt) if (c > bn) { bn = c; best = k; }
     g.lang = best ?? newLang();
   }
@@ -202,7 +202,7 @@ function updateLanguages(dt){
   if (!world || !villages.length) return;
   const L = langList(), count = new Map();
   for (const g of villages) {
-    const people = villagers.filter(v => !v.dead && v.vid === g.id); if (!people.length) continue;
+    const people = villagersOf(g.id).filter(v => !v.dead && v.vid === g.id); if (!people.length) continue;
     const kn = g.know ||= {};
     if (kn.papel && !kn.escritura) kn.escritura = true; // partidas de antes: quien ya tenía papel, sabe escribir
     if (!kn.escritura && g.hall != null && people.length >= 8 && Math.random() < el * .01) learnWriting(g);

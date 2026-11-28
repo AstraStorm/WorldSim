@@ -82,7 +82,7 @@ function playerWar(def){
   const friends = r.v > 10;
   r.war = { att:att.id, def:D.id, reason:'gobierno', start:yearT, raidT:yearT - 40, dead:0 }; breakTreaties(att, D, r); mutualDefense(att, D); warCamp(att, D, r);
   att.danger = D.danger = 120;
-  const sol = g0 => villagers.filter(v => !v.dead && v.vid === g0.id && v.weapon).length;
+  const sol = g0 => villagersOf(g0.id).filter(v => !v.dead && v.vid === g0.id && v.weapon).length;
   notify(`¡${att.name} declara la guerra a ${D.name} por decisión de su gobierno! ${att.name} tiene ${sol(att)} soldados y ${popOf(att)} habitantes; ${D.name}, ${sol(D)} soldados y ${popOf(D)} habitantes`, { x:D.fx * T, y:D.fy * T });
   sendNews(att, `${att.name} ha declarado la guerra a ${D.name}`);
   callAllies(att, D);

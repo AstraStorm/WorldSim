@@ -73,7 +73,7 @@ const SIM_BUDGET = 30; let simStepMs = 5, slowAcc = 0, slowSkip = false; // ms d
 const WAVES_SYS = SYSTEMS[SYSTEMS.length - 1];
 // Sistemas lentos y suaves (clima, tiempo, idiomas, consejo, islas...): a velocidad x2-x5 se calculan una sola vez por
 // fotograma con todo el tiempo junto, en vez de repetirlos en cada paso (dan lo mismo y cuestan mucho menos)
-const SLOW_RE = /updateClimate|updateWeather|updateLanguages|clearWallsOverPens|updateCouncil|tidyStatues|islandTick|stateVisitTick|conquestTick/, slowSys = new WeakMap();
+const SLOW_RE = /updateClimate|updateWeather|updateLanguages|clearWallsOverPens|updateCouncil|tidyStatues|islandTick|stateVisitTick|conquestTick|trafficTick|linkTick|fortTick|strategyTick|updateBalloons/, slowSys = new WeakMap();
 const isSlowSys = f => { let v = slowSys.get(f); if (v === undefined) { v = SLOW_RE.test(f.toString()) && !/updateVillagers|updateAnimals/.test(f.toString()); slowSys.set(f, v); } return v; }; // el oleaje es solo dibujo: una vez por fotograma aunque el juego vaya rápido (otros módulos añaden sistemas detrás)
 function loop(t){
   const dt = Math.min(gameSpeed >= 4 ? .2 : .1, (t - (lastT || t)) / 1000); lastT = t; // (a x4 y x5, si van pocos fotogramas, cada uno avanza más: si no, x5 no llega nunca a x5)
@@ -91,7 +91,7 @@ function loop(t){
       if (k && performance.now() - simT0 + simStepMs * .7 > budget) { simLag = steps - k; break; } // no da para tanto: el resto, otro fotograma (más lento, pero sin tirones)
       const s0 = performance.now();
       yearT += sdt;
-      if (!k) { slowAcc += sdt * steps; slowSkip = gameSpeed >= 4 && !slowSkip; } // (a x4 y x5, los lentos y el oleaje, un fotograma sí y otro no, con todo el tiempo junto)
+      if (!k) { slowAcc += sdt * steps; slowSkip = (gameSpeed >= 4 || villagers.length > 1500) && !slowSkip; } // (también con miles de vecinos) // (a x4 y x5, los lentos y el oleaje, un fotograma sí y otro no, con todo el tiempo junto)
       for (let n = 0; n < SYSTEMS.length; n++) { const S = SYSTEMS[n]; if (k && (S === WAVES_SYS || isSlowSys(S))) continue; if (!k && (S === WAVES_SYS || isSlowSys(S)) && slowSkip) continue; if (!k && isSlowSys(S)) { try { S(slowAcc, t); } catch (err) { console.error(err); } continue; } try { SYSTEMS[n](sdt, t); } catch (err) { console.error(err); } }
       if (!k && !slowSkip) slowAcc = 0;
       simStepMs = simStepMs * .9 + (performance.now() - s0) * .1;

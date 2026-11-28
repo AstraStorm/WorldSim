@@ -119,7 +119,7 @@ function stockMood(v, g, add){ const p = portfolio(v, g); if (!p.names.length) r
 function marketCard(g){
   const M = marketOf(), ns = nationsLive().map(n => [n, M.stocks[n.id]]).filter(([, s]) => s); if (!ns.length) return '';
   const h = M.index, mx = Math.max(...h), mn = Math.min(...h), line = h.map((x, k) => `${(k / Math.max(1, h.length - 1) * 160).toFixed(1)},${(28 - (x - mn) / Math.max(1e-6, mx - mn) * 25).toFixed(1)}`).join(' ');
-  const mine = villagers.filter(u => !u.dead && u.vid === g.id && Object.keys(u.stocks || {}).length), val = mine.reduce((a, u) => a + portfolio(u, g).val, 0);
+  const mine = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && Object.keys(u.stocks || {}).length), val = mine.reduce((a, u) => a + portfolio(u, g).val, 0);
   const P = g.coin ? priceOf(g) : 1, me = nationOf(g);
   return `<h4>Bolsa mundial</h4><div class="muted">Índice: ${h[h.length - 1]} puntos · la comparten todas las naciones; cada acción vale lo que le va bien o mal a la suya</div>
     <svg class="spark" viewBox="0 0 160 30" preserveAspectRatio="none"><polyline fill="none" stroke="#7ab0d8" stroke-width="1.2" vector-effect="non-scaling-stroke" points="${line}"/></svg>

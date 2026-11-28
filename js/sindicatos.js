@@ -67,7 +67,7 @@ function unionTick(g, dt, people, adults){
 }
 function unionCard(g){
   const U = g.union; if (!U) return g.coin ? `<h4>Sindicato</h4><div class="muted">Aún no hay sindicato</div>` : '';
-  const members = villagers.filter(u => !u.dead && u.vid === g.id && unionMember(u, g)).length, S = g.strike;
+  const members = villagersOf(g.id).filter(u => !u.dead && u.vid === g.id && unionMember(u, g)).length, S = g.strike;
   return `<h4>Sindicato</h4><div><b>${esc(U.name)}</b> · ${members} afiliados${U.official ? ' · oficial (no hay huelgas)' : ` · ${U.wins} huelgas ganadas, ${U.losses} perdidas`} · ${hasLaw(g, 'derecho_huelga') ? 'con derecho a huelga' : strikeIllegal(g) ? 'huelgas prohibidas' : 'huelgas toleradas'}</div>
     ${S ? `<div class="alert">En huelga: los ${SECTOR_TXT[S.oficio]} (piden ${S.demand === 'jornada' ? 'menos horas' : 'mejores sueldos'})${S.illegal ? ' · ilegal' : ''}</div>` : ''}
     ${U.log.length ? `<ul class="log">${U.log.slice().reverse().map(e => `<li class="${e.won ? 'pol' : 'war'}"><span class="d">día ${e.d}</span>${esc(e.txt.replace(` de ${g.name}`, '').replace(` en ${g.name}`, ''))}</li>`).join('')}</ul>` : ''}`;

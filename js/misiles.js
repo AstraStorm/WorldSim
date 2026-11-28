@@ -177,7 +177,7 @@ function warStakes(g, o){
   const loss = (att ? Wr.lossA : Wr.lossD) || 0, base = att ? P.a : P.d, lostTowns = Wr['lost' + n.id] || 0;
   let st = (STAKES[Wr.reason] || .3) * (att ? .8 : 1) + Math.min(1, loss / Math.max(4, base) * 2.5) + lostTowns * .4;
   if (!att && (n.fortWarn > yearT || liveTowns().some(q => nationOf(q) === n && q.coup))) st += .2;
-  if (!att && villagers.some(u => !u.dead && u.vid === e.id && u.task && u.task.k === 'asalto' && Math.hypot(u.x / T - n.fx, u.y / T - n.fy) < 25)) st += .4; // (el enemigo, a las puertas de la capital)
+  if (!att && villagersOf(e.id).some(u => !u.dead && u.vid === e.id && u.task && u.task.k === 'asalto' && Math.hypot(u.x / T - n.fx, u.y / T - n.fy) < 25)) st += .4; // (el enemigo, a las puertas de la capital)
   return st;
 }
 // ¿Puede g lanzar contra o? Con tratado de no proliferación, nunca. A quien le han lanzado antes, puede responder. El
