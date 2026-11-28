@@ -355,6 +355,7 @@ function drawVillagers(){
   if (zoom < 1) {
     for (const g of camps) drawCampFlames(g, now);
     for (const q of campQueue) q.f();
+    if (pixFast() && pixReuse(dotLayer)) { pixBlit(dotLayer.cv); return; }
     if (pixFast()) { // (en píxeles, directamente: vista.js)
       const L = pixLayer(dotLayer), B = L.buf, w = L.w, h = L.h, sz = zoom, ox = Math.round(offX), oy = Math.round(offY), pw = Math.max(1, Math.round(3 * sz)), ph = Math.max(1, Math.round(6 * sz));
       for (const v of villagers) {

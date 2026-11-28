@@ -1,8 +1,12 @@
 {
  "juego": "World Sim",
- "version": "202611290008",
- "fecha": "2026-11-29 00:08",
+ "version": "202611290046",
+ "fecha": "2026-11-29 00:46",
  "novedades": [
+  {
+   "fecha": "2026-11-29",
+   "texto": "Más fps en mundos enormes y arreglo de casas fuera de la cuadrícula"
+  },
   {
    "fecha": "2026-11-28",
    "texto": "Rendimiento con mundos enormes (miles de vecinos): de ~1-2 fps a ~12-20 fps en una partida de 3.200 habitantes y 30 pueblos"
@@ -46,22 +50,18 @@
   {
    "fecha": "2026-11-28",
    "texto": "Los bandidos se pueden matar: el fuego, la lava, las riadas, los tornados, los meteoritos, los misiles y los rayos acaban con ellos; los aldeanos armados que se los cruzan pelean, los viajeros armados se defienden y matan alguno, la patrulla que gana los mata a todos, y en modo dios «Retirar» sobre la banda quita a uno; la banda se ve con los que le quedan"
-  },
-  {
-   "fecha": "2026-11-28",
-   "texto": "Barcos que ya no se quedan clavados junto a la costa (se empujaban entre ellos); tren que sí se construye (estación en las afueras, también entre la capital y sus ciudades, sin perder el carbón); avenidas rectas de antes rehechas con curvas; colonias de ultramar repobladas y sobre sus ruinas; caminos de verdad en las rutas comerciales, empedrados y con venta; ciudades con oficio; «Nueva X» con su fiesta; faro en los puertos con tráfico; icono de la pestaña"
   }
  ],
  "archivos": {
-  "index.html": "eb7a59b37ed95e5ebab25b831ad44d314ad7849f",
+  "index.html": "10fe285d868fd676c76cc5e627d25cd8fec72f04",
   "css/estilo.css": "eb2c6a0c3b417250272a46180e1767d087996425",
   "js/agencia.js": "dd15e5ae8fa08af254622aba102dafae859910b9",
-  "js/aldeanos.js": "4bb46d4f7bf6891471e6d12fd0b70de52fdf3ebe",
+  "js/aldeanos.js": "0673df567a681ae98d779f42188103ddee0b53e5",
   "js/ambiente.js": "6c96bf777f6cdfc55b648f495836521ee28aeb8f",
   "js/anexiones.js": "3964c6742aaa12b345eda176610995890da0903f",
   "js/arbolciencia.js": "6adbc98342ac7094fd87acfd46ddd5176d4e1afd",
   "js/armas.js": "344fd9b75d56a80d749751772348897c10d784d6",
-  "js/arte.js": "eed98ca6f2415d832043e655c5699ed6273cecdd",
+  "js/arte.js": "a1ae7b6923a8275084146b6c4d341a0c25bcdb1c",
   "js/arte_mapa.js": "a16152d95bae935112098770f82d4862bc7e21fc",
   "js/automatizacion.js": "b0c9d760d1de77a37eebb4c7b97d47130dbd35b5",
   "js/aviacion.js": "53e2c5412bf2c146902812e3eca2f9bd7c8090b3",
@@ -96,7 +96,7 @@
   "js/demografia.js": "3a46a42fc29851904299811a3be07de18e40376a",
   "js/deportes.js": "927391a504dc4ee10cd72a9ccfe8f142b26c6666",
   "js/desastres.js": "23541979f0e423ad609c9a9d056434f539d00266",
-  "js/devocion.js": "7ac017d97ac63971f81b469fe4850422c30c5165",
+  "js/devocion.js": "8c448d8749c44e29261a1020a6a3ca762eb2f783",
   "js/digital.js": "78743a73f5639a2d4e25ec087292c11fe4010be7",
   "js/documentos.js": "5b297799cde31f243fdb78a3be57c1209f89b14d",
   "js/economia.js": "1ccf053a9874649878cfdde439c11e77226f3ca0",
@@ -120,10 +120,10 @@
   "js/gobierno.js": "130a9d772f6a1514603fa470a9b9da5d19204804",
   "js/grafica.js": "d548461632882f80f4077d9e5754c70c5319331e",
   "js/guerra.js": "2aab88f346ccb8117f2fd463cb66b8189034b083",
-  "js/humanos.js": "7d64fff07239f3b0cca89770e4eaaf156b40c8cf",
+  "js/humanos.js": "b2b6761174ad294934304dc880ae73bd4a82aa6a",
   "js/idiomas.js": "85edadf0b972c7c608b6e640d876a7d980677c94",
   "js/impuestos.js": "30a39fbfba11c9245a09cf6e54504337272a2fb6",
-  "js/industria.js": "965f3c5054aa0a4473d81485c375abb9b319c7ea",
+  "js/industria.js": "56a1d46efbfc642d8f6ec9a53027ecf6ade3b4c6",
   "js/instituciones.js": "27040afa33169a2eff011b1481c00e8491c9775e",
   "js/interfaz.js": "8c0bbb5914d07f481377470043b51a1919a53dbf",
   "js/islas.js": "00477ee9ed9f8b4c5a9aa2f043aa4a6a84914ee8",
@@ -166,7 +166,7 @@
   "js/riqueza.js": "4892a6f4ccbad0af3fb0e56904917b40d364fb12",
   "js/rutas.js": "b3a398612800b03c8500b4a7b2c0e230a7f4ac82",
   "js/sindicatos.js": "60c853713a568cae611e72d1f94ed036cb344d4b",
-  "js/sociedad.js": "74f6ef84c7b209a6ebdc66b78e850aadb07ae8d7",
+  "js/sociedad.js": "3b33d9fe9a9b2b4cc0fb389f06cb406c714844a3",
   "js/sonido.js": "59d02d23305c1cd915f05be3262d7a642c59d7be",
   "js/susurros.js": "c14a7062b82b2ecdfc60d99aa9669fc0bb2afc5f",
   "js/terrorismo.js": "a2285a3dfa1180fc7b7922eadf05f9f189970d6e",
@@ -179,7 +179,7 @@
   "js/vegetacion.js": "b0a9b3c158ce635d8b1b2bc9ca2e75efe160c031",
   "js/vida.js": "2fca663a0d538b7d713ddf84ee9c89d69dcf6b66",
   "js/visitas.js": "5ae62a73b96064c44cf473c03ed02d831401bd82",
-  "js/vista.js": "53eb990be707145e904c94207f3f5b85cc49f430",
+  "js/vista.js": "4b75ee2ccf6b097bff17fc8df4e3722f05b2c762",
   "js/vivienda.js": "83d611be9f90f685c083ac0a2f030042d6e6d479",
   "js/volcanes.js": "4067032845043fb48c13e4327ab45aab136a6563",
   "arte/atlas.png": "8d492d4c36ec7c002061e870c651027050137613",

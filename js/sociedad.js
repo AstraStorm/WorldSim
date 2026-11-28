@@ -3318,7 +3318,7 @@ function updateVillagers(dtAll){
   // (los que se actualizan por turnos guardan de dónde venían: el dibujo de lejos los desliza entre una vez y otra, sin saltos)
   let thinkLeft = Math.ceil((8 + villagers.length / 25) * Math.min(2, dtAll / .1)), thinkMs = 0; // decisiones por paso (pensar por turnos), según el tiempo que avanza el paso
   // (y con tope de tiempo: con miles de vecinos, elegir trabajo y buscar sitio era lo que más costaba de todo el juego)
-  routeMs = ROUTE_BUDGET * (1 - Math.min(2, dtAll / .1)); // (presupuesto de búsquedas de camino de este paso, según el tiempo que avanza: humanos.js)
+  routeMs = ROUTE_BUDGET * (1 - Math.min(2, dtAll / .1)); siteStepT = yearT; siteStepMs = SITE_STEP_MS * (1 - Math.min(2, dtAll / .1)); // (y el de solares, igual) // (presupuesto de búsquedas de camino de este paso, según el tiempo que avanza: humanos.js)
   updateArrows(dt);
   updateTravelers(dt);
   // (rendimiento) quién está asaltando, una vez por paso: así cada aldeano no repasa a todos los demás

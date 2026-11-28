@@ -77,7 +77,7 @@ function fwLaunch(g, cx, cy, big){
 }
 // El estallido de una carcasa
 function fwBurst(f){
-  const S = f.size, add = (vx, vy, o = {}) => fireworks.push({ x:f.x, y:f.y, vx, vy, t:0, life:1.6 + Math.random() * .7, col:f.col, drag:1.2, grav:16, ...o });
+  const S = f.size, add = (vx, vy, o = {}) => fireworks.length < FW_MAX * 1.2 && fireworks.push({ /* (con el tope de chispas, también en cada estallido) */ x:f.x, y:f.y, vx, vy, t:0, life:1.6 + Math.random() * .7, col:f.col, drag:1.2, grav:16, ...o });
   fwFlash.push({ x:f.x, y:f.y, t:0, col:f.col, r:70 * S }); snd('boom', f.x, f.y, .18 + S * .08);
   for (let k = 0; k < 6; k++) smoke.push({ x:f.x + (Math.random() - .5) * 14 * S, y:f.y + (Math.random() - .5) * 10 * S, vx:(Math.random() - .5) * 2, vy:-1, r:2 + Math.random() * 2, life:0, max:2.5 + Math.random() * 2 });
   const sp = 85 * S;

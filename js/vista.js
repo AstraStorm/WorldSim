@@ -33,7 +33,10 @@ function pixBlit(cv){ const m = vctx.getTransform(); vctx.setTransform(1, 0, 0, 
 const pixFast = () => zoom < WAVE_ZOOM && (window.devicePixelRatio || 1) === 1 && !window.PIX_OFF;
 function pixLayer(L){ const w = view.width, h = view.height; if (!L.cv) { L.cv = document.createElement('canvas'); L.x = L.cv.getContext('2d'); }
   if (L.w !== w || L.h !== h) { L.cv.width = w; L.cv.height = h; L.img = L.x.createImageData(w, h); L.buf = new Uint32Array(L.img.data.buffer); L.w = w; L.h = h; } else L.buf.fill(0); return L; }
-function pixFlush(L){ L.x.putImageData(L.img, 0, 0); pixBlit(L.cv); }
+function pixFlush(L){ L.x.putImageData(L.img, 0, 0); pixBlit(L.cv); L.t = performance.now(); L.k = pixKey(); }
+// (los puntitos y las flechas se rehacen unas 11 veces por segundo; entre medias, si la cámara no se ha movido, se reutilizan)
+const PIX_REFRESH = 90, pixKey = () => `${view.width}x${view.height}|${zoom}|${Math.round(offX)}|${Math.round(offY)}`;
+const pixReuse = L => L.cv && L.k === pixKey() && performance.now() - L.t < PIX_REFRESH && !window.PIX_LIVE;
 const cssU32C = new Map(); let cssCtx = null;
 function cssU32(c){ let u = cssU32C.get(c); if (u !== undefined) return u;
   if (!cssCtx) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; cssCtx = cv.getContext('2d', { willReadFrequently:true }); }
@@ -48,7 +51,7 @@ function arrowSprite(A){ let s = arrowSpr.get(A.key); if (s) return s;
   x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(ax - 3.5, ay - 7, 7, 1.2);
   s = { d:new Uint32Array(x.getImageData(0, 0, 15, 12).data.buffer.slice(0)), w:15, h:12 }; arrowSpr.set(A.key, s); return s; }
 const arrowLayer = {};
-const FAR_REFRESH = 250; // ms entre repintados de la capa de lejos (si la cámara no se mueve)
+const FAR_REFRESH = 450; // ms entre repintados de la capa de lejos (si la cámara no se mueve)
 const farLayer = { cv:document.createElement('canvas'), x:null, k:'', t:0, n:0, dirty:false }; farLayer.x = farLayer.cv.getContext('2d');
 function draw(t){
   if (!world || !cw || busy) return;
@@ -68,7 +71,7 @@ function draw(t){
   // capa del tamaño de la pantalla que se rehace unas 4 veces por segundo o al mover la cámara; los aldeanos, los animales,
   // la noche y el tiempo siguen yendo en cada fotograma. Con miles de vecinos eran más de 10.000 trazos por fotograma
   const farC = zoom < WAVE_ZOOM && !window.FAR_OFF, farK = farC ? `${view.width}x${view.height}|${zoom}|${Math.round(dpr * (offX + jx))}|${Math.round(dpr * (offY + jy))}` : '';
-  const farReuse = farC && farK === farLayer.k && (performance.now() - farLayer.t < FAR_REFRESH || ++farLayer.n < 3) && !farLayer.dirty, mainCtx = vctx; // (y nunca en fotogramas seguidos)
+  const farReuse = farC && farK === farLayer.k && (performance.now() - farLayer.t < FAR_REFRESH || ++farLayer.n < 4) && !farLayer.dirty, mainCtx = vctx; // (y nunca en fotogramas seguidos)
   if (farReuse) { vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(farLayer.cv, 0, 0); vctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy))); }
   else {
   if (farC) {
@@ -207,8 +210,9 @@ function draw(t){
   // Flecha sobre cada aldeano para encontrarlo a cualquier zoom, del color de su nación (con borde dorado si la cámara lo sigue)
   const natCol = new Map(), colOf = v => { let c = natCol.get(v.vid); if (!c) { const g = villageById(v.vid); c = g ? villageColor(nationOf(g)) : [255, 255, 255]; natCol.set(v.vid, c); } return c; };
   // (agrupadas por color: un solo trazado para todas las flechas de cada nación, en vez de cientos)
-  const pixA = pixFast(), PA = pixA ? pixLayer(arrowLayer) : null, arrowsBy = new Map(), arrowOfVid = new Map(), arrowCell = new Set(), crowd = villagers.length > 600, nowA = performance.now(), cell = zoom < WAVE_ZOOM && villagers.length > 1500 ? 8 : 6; // (con miles de vecinos, una flecha por color y por hueco de 6 px: se pisaban unas a otras igual)
-  for (const v of villagers) {
+  const pixA = pixFast(), reuseA = pixA && pixReuse(arrowLayer), PA = pixA && !reuseA ? pixLayer(arrowLayer) : null, arrowsBy = new Map(), arrowOfVid = new Map(), arrowCell = new Set(), crowd = villagers.length > 600, nowA = performance.now(), cell = zoom < WAVE_ZOOM && villagers.length > 1500 ? 8 : 6; // (con miles de vecinos, una flecha por color y por hueco de 6 px: se pisaban unas a otras igual)
+  if (reuseA) pixBlit(arrowLayer.cv);
+  for (const v of reuseA ? (follow ? [follow] : []) : villagers) { // (reutilizando, solo la del que se sigue)
     if (v.appear < .25 || v.dead || v.away || (v.sleep && v.home != null) || (zoom >= 4 && v !== follow) || (zoom >= 2 && v !== follow && v.task && v.task.k === 'asalto')) continue;
     let vx = v.x, vy = v.y; if (v._ln > 0) { const f = (nowA - v._lt) / v._ln; if (f >= 0 && f < 1) { vx = v._lx + (v.x - v._lx) * f; vy = v._ly + (v.y - v._ly) * f; } } // (deslizado entre turnos: sociedad.js)
     const sx = offX + vx * zoom, sy = offY + (vy - 8) * zoom - 4 - (reduceMotion ? 0 : Math.abs(Math.sin(t / 300)) * 3);
@@ -225,7 +229,7 @@ function draw(t){
     A.inn.moveTo(sx - 4.5, sy - 7); A.inn.lineTo(sx + 4.5, sy - 7); A.inn.lineTo(sx, sy - 1); A.inn.closePath();
     A.hi.rect(sx - 3.5, sy - 7, 7, 1.2);
   }
-  if (pixA) pixFlush(PA);
+  if (pixA && !reuseA) pixFlush(PA);
   vctx.fillStyle = 'rgba(0,0,0,.8)'; for (const A of arrowsBy.values()) vctx.fill(A.out);
   for (const A of arrowsBy.values()) { vctx.fillStyle = `rgb(${A.c[0]},${A.c[1]},${A.c[2]})`; vctx.fill(A.inn); }
   vctx.fillStyle = 'rgba(255,255,255,.55)'; for (const A of arrowsBy.values()) vctx.fill(A.hi);

@@ -414,6 +414,9 @@ function chooseJob(v, g){
   if (wantsShelter(v, g) && !(v.oficio === 'obrero' && inShift(g))) return 'refugio'; // (los obreros trabajan bajo techo: van aunque llueva)
   if (v.oficio === 'obrero' && crewShift(v, g)) return 'fabricar'; // los obreros, en su turno, a su fábrica (fabricas.js)
   if (guildStrike(v, g) && inShift(g)) return Math.random() < .5 ? 'ocio' : 'pasear'; // huelga del gremio (civilizacion.js) // llueve: a cubierto (lluvia.js)
+  // Fuera de horario solo cuenta lo urgente, que es lo mismo para todo el pueblo: se reaprovecha lo calculado hace menos de
+  // un segundo de juego (calcularlo todo para luego tirarlo era casi todo el coste de decidir en los días de fiesta)
+  const OC = g.offJC; if (OC && yearT >= OC.t && yearT - OC.t < 1 && !inShift(g) && !isNight() && ageOf(v) >= ADULT_H && !(g.danger > 0)) { const J = OC.U.map(j => j.slice()); offShiftLeisure(v, g, J); return pickJob(v, g, J); }
   const pop = popOf(g), houses = housesOf(g).length, farms = farmsByVid(g.id);
   const si = seasonInfo().i, J = [];
   const mine = OFICIOS[v.oficio] || [];
@@ -556,9 +559,17 @@ function chooseJob(v, g){
   // Fuera de su horario, los adultos descansan: solo atienden lo urgente (fuego, defensa, la hoguera, las antorchas)
   if (!inShift(g) && !isNight() && ageOf(v) >= ADULT_H && !(g.danger > 0) && !(famine && g.food < pop * 1.5)) {
     for (let k2 = J.length - 1; k2 >= 0; k2--) if (!['apagar', 'encender', 'alumbrar', 'arma', 'equipar', 'beber', 'comer', 'cosechar', 'reparar', 'derribar'].includes(J[k2][0])) J.splice(k2, 1); // (la cosecha madura se recoge aunque sea tarde)
-    if (hasLaw(g, 'toque_queda') && dayT() > .62) J.push(['ocio', 6]); // toque de queda: al caer la tarde, nada de salir (leyes.js)
-    else { J.push(['ocio', 6], ['pasear', 1]); sportsLeisure(v, g, J); fairLeisure(v, g, J); eventLeisure(v, g, J); if (holidayToday(g)) J.push(['fiesta', 10]); if (hasTheater(g)) J.push(['ver_teatro', 3]); if (hasColiseum(g)) J.push(['ver_coliseo', 2.5]); if (hasTavern(g) && !hasLaw(g, 'ley_seca')) J.push(['ir_taberna', ageOf(v) < ADULT_H ? 1 : 4]); }
+    g.offJC = { t:yearT, U:J.map(j => j.slice()) }; // (lo urgente fuera de horario, para los que decidan en el próximo segundo)
+    offShiftLeisure(v, g, J);
   }
+  return pickJob(v, g, J);
+}
+// Fuera de su horario: descanso, paseo, fiestas, espectáculos, la taberna...
+function offShiftLeisure(v, g, J){
+  if (hasLaw(g, 'toque_queda') && dayT() > .62) J.push(['ocio', 6]); // toque de queda: al caer la tarde, nada de salir (leyes.js)
+  else { J.push(['ocio', 6], ['pasear', 1]); sportsLeisure(v, g, J); fairLeisure(v, g, J); eventLeisure(v, g, J); if (holidayToday(g)) J.push(['fiesta', 10]); if (hasTheater(g)) J.push(['ver_teatro', 3]); if (hasColiseum(g)) J.push(['ver_coliseo', 2.5]); if (hasTavern(g) && !hasLaw(g, 'ley_seca')) J.push(['ir_taberna', ageOf(v) < ADULT_H ? 1 : 4]); }
+}
+function pickJob(v, g, J){
   if (typeof ocioBoost === 'function') ocioBoost(v, g, J); // una ciudad sin ocio construye antes tabernas, teatros... (ocio.js)
   let k = Math.random() * J.reduce((s, j) => s + j[1], 0);
   for (const [job, w] of J) if ((k -= w) < 0) return job;

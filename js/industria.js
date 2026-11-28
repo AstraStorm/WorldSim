@@ -30,7 +30,9 @@ function roadJobs(v, g, add){
 function roadTarget(v, g){
   let best = null, bd = 1e9;
   const rails = railTiles();
-  for (const i of pathMap) { if (isRoad(i) || plazaSet.has(i) || bridgeSet.has(i) || rails.has(i)) continue; const d = Math.hypot(i % W - g.fx, ((i / W) | 0) - g.fy); if (d < 30 && d < bd) { bd = d; best = i; } }
+  const cx = Math.round(g.fx), cy = Math.round(g.fy); // (solo alrededor del pueblo: recorrer todos los caminos del mundo costaba varios ms)
+  for (let y = Math.max(0, cy - 30); y <= Math.min(H - 1, cy + 30); y++) for (let x = Math.max(0, cx - 30); x <= Math.min(W - 1, cx + 30); x++) {
+    const i = y * W + x; if (!pathMap.has(i) || isRoad(i) || plazaSet.has(i) || bridgeSet.has(i) || rails.has(i)) continue; const d = Math.hypot(x - g.fx, y - g.fy); if (d < 30 && d < bd) { bd = d; best = i; } }
   if (best == null) { g.roadDone = yearT; return null; }
   return { k:'empedrar', i:best, x:(best % W) * T + 2, y:((best / W) | 0) * T + 3 };
 }
