@@ -353,8 +353,7 @@ function drawVillagers(){
   // De lejos (cada aldeano ocupa uno o dos píxeles): un puntito con su cara y su camisa, sin todo lo demás. Es lo que más
   // costaba al ver el mapa entero (800 figuras con aura, herramientas...) y a ese tamaño no se distingue
   if (zoom < 1) {
-    for (const g of camps) drawCampFlames(g, now);
-    for (const q of campQueue) q.f();
+    if (!(zoom < WAVE_ZOOM && !window.FAR_OFF)) { for (const g of camps) drawCampFlames(g, now); for (const q of campQueue) q.f(); } // (muy de lejos ya van en la capa de fondo: vista.js)
     if (pixFast() && pixReuse(dotLayer)) { pixBlit(dotLayer.cv); return; }
     if (pixFast()) { // (en píxeles, directamente: vista.js)
       const L = pixLayer(dotLayer), B = L.buf, w = L.w, h = L.h, sz = zoom, ox = Math.round(offX), oy = Math.round(offY), pw = Math.max(1, Math.round(3 * sz)), ph = Math.max(1, Math.round(6 * sz));

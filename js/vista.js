@@ -52,7 +52,7 @@ function arrowSprite(A){ let s = arrowSpr.get(A.key); if (s) return s;
   s = { d:new Uint32Array(x.getImageData(0, 0, 15, 12).data.buffer.slice(0)), w:15, h:12 }; arrowSpr.set(A.key, s); return s; }
 const arrowLayer = {};
 const FAR_REFRESH = 450; // ms entre repintados de la capa de lejos (si la cámara no se mueve)
-const farLayer = { cv:document.createElement('canvas'), x:null, k:'', t:0, n:0, dirty:false }; farLayer.x = farLayer.cv.getContext('2d');
+const farLayer = { cv:document.createElement('canvas'), x:null, bk:document.createElement('canvas'), bx:null, k:'', t:0, n:0, ph:0, dirty:false }; farLayer.x = farLayer.cv.getContext('2d'); farLayer.bx = farLayer.bk.getContext('2d');
 function draw(t){
   if (!world || !cw || busy) return;
   liveQ = [];
@@ -71,16 +71,8 @@ function draw(t){
   // capa del tamaño de la pantalla que se rehace unas 4 veces por segundo o al mover la cámara; los aldeanos, los animales,
   // la noche y el tiempo siguen yendo en cada fotograma. Con miles de vecinos eran más de 10.000 trazos por fotograma
   const farC = zoom < WAVE_ZOOM && !window.FAR_OFF, farK = farC ? `${view.width}x${view.height}|${zoom}|${Math.round(dpr * (offX + jx))}|${Math.round(dpr * (offY + jy))}` : '';
-  const farReuse = farC && farK === farLayer.k && (performance.now() - farLayer.t < FAR_REFRESH || ++farLayer.n < 4) && !farLayer.dirty, mainCtx = vctx; // (y nunca en fotogramas seguidos)
-  if (farReuse) { vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(farLayer.cv, 0, 0); vctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy))); }
-  else {
-  if (farC) {
-    const F = farLayer; if (F.cv.width !== view.width || F.cv.height !== view.height) { F.cv.width = view.width; F.cv.height = view.height; }
-    F.k = farK; F.t = performance.now(); F.dirty = false; F.n = 0;
-    F.x.setTransform(1, 0, 0, 1, 0, 0); F.x.clearRect(0, 0, F.cv.width, F.cv.height); F.x.imageSmoothingEnabled = false;
-    F.x.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy))); vctx = F.x;
-  }
-  try {
+  const mainCtx = vctx, camT = () => vctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy)));
+  const part1 = () => {
   // Orden: terreno → agua animada → árboles y rocas → aldeanos
   vctx.drawImage(terrain, 0, 0);
   if (waveImg && !reduceMotion && zoom >= WAVE_ZOOM) { const [a, b, c, d] = visibleRect(); vctx.drawImage(waveCv, a, b, c - a + 1, d - b + 1, a, b, c - a + 1, d - b + 1); } // (muy alejado, las olas no se distinguen: no se pintan)
@@ -100,6 +92,7 @@ function draw(t){
   drawVolcFences(); // vallas alrededor de los volcanes (volcanes.js)
   drawWalls();
   drawCracks();
+  }, part2 = () => {
   vctx.drawImage(worldCv, 0, 0);
   drawSports(); // los estadios y las piscinas: después de los objetos, con lo que tienen delante encima (deportes.js)
   drawArtFlames(t);
@@ -115,8 +108,21 @@ function draw(t){
   drawFires(t, true);
   drawVillageFx(t);
   drawSeasonTint();
-  } finally { if (vctx !== mainCtx) { vctx = mainCtx; vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(farLayer.cv, 0, 0); vctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(dpr * (offX + jx)), Math.round(dpr * (offY + jy))); } }
-  }
+    if (farC) { for (const q of campQueue) q.f(); for (const g of villages) if (!g.fireOut && world.objs[g.fy * W + g.fx]) drawCampFlames(g, performance.now()); } // (de lejos, los castillos y hogueras también van en la capa)
+  };
+  // Se pinta en el lienzo de atrás y luego se intercambia; con la cámara quieta, en dos fotogramas (primero el suelo, luego
+  // los edificios) para que ningún fotograma cargue con todo
+  const into = (ctx, fn) => { ctx.setTransform(1, 0, 0, 1, 0, 0); vctx = ctx; camT(); try { fn(); } finally { vctx = mainCtx; } };
+  if (farC) {
+    const F = farLayer, same = farK === F.k && !F.dirty;
+    for (const [c, x] of [[F.cv, F.x], [F.bk, F.bx]]) if (c.width !== view.width || c.height !== view.height) { c.width = view.width; c.height = view.height; x.imageSmoothingEnabled = false; }
+    const prep = () => { F.bx.setTransform(1, 0, 0, 1, 0, 0); F.bx.clearRect(0, 0, F.bk.width, F.bk.height); F.bx.imageSmoothingEnabled = false; };
+    const swap = () => { [F.cv, F.bk] = [F.bk, F.cv]; [F.x, F.bx] = [F.bx, F.x]; F.k = farK; F.t = performance.now(); F.n = 0; F.dirty = false; F.ph = 0; };
+    if (!same) { prep(); into(F.bx, part1); into(F.bx, part2); swap(); }
+    else if (F.ph === 1) { into(F.bx, part2); swap(); }
+    else if (performance.now() - F.t >= FAR_REFRESH && ++F.n >= 4) { prep(); into(F.bx, part1); F.ph = 1; }
+    vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(F.cv, 0, 0); camT();
+  } else { part1(); part2(); }
   drawCorpses(); // antes que los vivos: un animal vivo nunca queda tapado por uno que cae
   drawAnimals(-1);  // se ordenan los animales; se pintan intercalados con los aldeanos, el de más atrás primero
   drawVillagers();

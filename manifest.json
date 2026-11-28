@@ -1,8 +1,12 @@
 {
  "juego": "World Sim",
- "version": "202611290046",
- "fecha": "2026-11-29 00:46",
+ "version": "202611290051",
+ "fecha": "2026-11-29 00:51",
  "novedades": [
+  {
+   "fecha": "2026-11-29",
+   "texto": "Mundos enormes: decidir fuera de horario sin recalcularlo todo, puntitos y flechas reutilizados entre fotogramas, empedrar sin recorrer todos los caminos"
+  },
   {
    "fecha": "2026-11-29",
    "texto": "Más fps en mundos enormes y arreglo de casas fuera de la cuadrícula"
@@ -46,22 +50,18 @@
   {
    "fecha": "2026-11-28",
    "texto": "La nube de ceniza tóxica de los volcanes, con el mismo dibujo de píxeles que las nubes del cielo (gris verdoso, con su sombra)"
-  },
-  {
-   "fecha": "2026-11-28",
-   "texto": "Los bandidos se pueden matar: el fuego, la lava, las riadas, los tornados, los meteoritos, los misiles y los rayos acaban con ellos; los aldeanos armados que se los cruzan pelean, los viajeros armados se defienden y matan alguno, la patrulla que gana los mata a todos, y en modo dios «Retirar» sobre la banda quita a uno; la banda se ve con los que le quedan"
   }
  ],
  "archivos": {
-  "index.html": "10fe285d868fd676c76cc5e627d25cd8fec72f04",
+  "index.html": "f9a4532ebe53d0364b8fbb68e6853a0002f82548",
   "css/estilo.css": "eb2c6a0c3b417250272a46180e1767d087996425",
   "js/agencia.js": "dd15e5ae8fa08af254622aba102dafae859910b9",
-  "js/aldeanos.js": "0673df567a681ae98d779f42188103ddee0b53e5",
+  "js/aldeanos.js": "894bdde149d203050654ab050111100f63314609",
   "js/ambiente.js": "6c96bf777f6cdfc55b648f495836521ee28aeb8f",
   "js/anexiones.js": "3964c6742aaa12b345eda176610995890da0903f",
   "js/arbolciencia.js": "6adbc98342ac7094fd87acfd46ddd5176d4e1afd",
   "js/armas.js": "344fd9b75d56a80d749751772348897c10d784d6",
-  "js/arte.js": "a1ae7b6923a8275084146b6c4d341a0c25bcdb1c",
+  "js/arte.js": "bd622f3d256fe51a10aa11de8dae8e261670a86f",
   "js/arte_mapa.js": "a16152d95bae935112098770f82d4862bc7e21fc",
   "js/automatizacion.js": "b0c9d760d1de77a37eebb4c7b97d47130dbd35b5",
   "js/aviacion.js": "53e2c5412bf2c146902812e3eca2f9bd7c8090b3",
@@ -179,7 +179,7 @@
   "js/vegetacion.js": "b0a9b3c158ce635d8b1b2bc9ca2e75efe160c031",
   "js/vida.js": "2fca663a0d538b7d713ddf84ee9c89d69dcf6b66",
   "js/visitas.js": "5ae62a73b96064c44cf473c03ed02d831401bd82",
-  "js/vista.js": "4b75ee2ccf6b097bff17fc8df4e3722f05b2c762",
+  "js/vista.js": "85e89a19408c034bdef7d8e69c35422011a6ddb5",
   "js/vivienda.js": "83d611be9f90f685c083ac0a2f030042d6e6d479",
   "js/volcanes.js": "4067032845043fb48c13e4327ab45aab136a6563",
   "arte/atlas.png": "8d492d4c36ec7c002061e870c651027050137613",
