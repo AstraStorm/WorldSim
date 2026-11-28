@@ -69,6 +69,7 @@ let lastT = 0, gameSpeed = 1;
 const SYSTEMS = [dt => { updateBallGames(dt); olympicsTick(dt); }, dt => updateSieges(dt), dt => updateVillagers(dt), dt => updateAnimals(dt), dt => updateFires(dt), dt => updateClimate(dt), dt => updateLife(dt), (dt, t) => updateVolcanoes(dt, t),
   dt => updateWeather(dt), dt => { updateStorms(dt); updateWhirls(dt); }, dt => updateSandstorms(dt), dt => updateMeteors(dt), dt => updateBalloons(dt), dt => updateLanguages(dt), dt => clearWallsOverPens(dt), dt => updateCouncil(dt), dt => updatePirates(dt), dt => updateBandits(dt), dt => updateQuakes(dt), (dt, t) => updateWaves(t)];
 let simLag = 0, lastDrawT = 0, drawSkipped = false; // pasos que no cupieron en el último fotograma
+const GOV_MS = 25, GOV_MIN = .65; // (regulador: ms por paso a partir de los que se frena un poco el tiempo de juego)
 const SIM_BUDGET = 30; let simStepMs = 5, slowAcc = 0, slowSkip = false; // ms de simulación por fotograma / coste medio de un paso
 const WAVES_SYS = SYSTEMS[SYSTEMS.length - 1];
 // Sistemas lentos y suaves (clima, tiempo, idiomas, consejo, islas...): a velocidad x2-x5 se calculan una sola vez por
@@ -83,7 +84,10 @@ function loop(t){
     // cada sistema por separado: si uno falla en un fotograma, el resto sigue y el juego no se congela
     // Si no caben todos los pasos en el presupuesto, se dan menos pasos pero más largos (máx. 0,1 s, como a 10 fps):
     // así x5 avanza de verdad 5 veces más rápido en vez de quedarse en x2 por los pasos que se perdían
-    const simT0 = performance.now(), want = dt * gameSpeed, budget = SIM_BUDGET + Math.max(0, gameSpeed - 2) * 3; // (antes, hasta 96 ms a x5: iba a 5 fps; con poco más de 30 ms va más fluido y, como cada fotograma avanza lo que ha durado, incluso más rápido)
+    // Regulador para mundos enormes (miles de vecinos) a x1-x3: si un paso de simulación cuesta demasiado, cada fotograma
+    // avanza algo menos de tiempo (nunca menos de dos tercios) para que los fps no se hundan
+    const govern = villagers.length > 1500 && gameSpeed <= 3 && !window.GOV_OFF ? Math.max(GOV_MIN, Math.min(1, GOV_MS / Math.max(1, simStepMs))) : 1;
+    const simT0 = performance.now(), want = dt * gameSpeed * govern, budget = SIM_BUDGET + Math.max(0, gameSpeed - 2) * 3; // (antes, hasta 96 ms a x5: iba a 5 fps; con poco más de 30 ms va más fluido y, como cada fotograma avanza lo que ha durado, incluso más rápido)
     const maxStep = gameSpeed >= 4 ? .2 : .1; // (a x4 y x5, pasos de hasta 0,2 s: la mitad de pasos para lo mismo; el movimiento se sigue haciendo de 0,1 en 0,1)
     const steps = gameSpeed ? Math.min(gameSpeed, Math.max(1, Math.ceil(want / maxStep), Math.floor(budget / simStepMs))) : 0, sdt = steps ? Math.min(maxStep, want / steps) : 0;
     simLag = 0;

@@ -10,3 +10,19 @@ const PLAN_FAIL_T = 30, planFail = new WeakMap();
   else if (r && F && F[kind]) delete F[kind];
   return r;
 }; }
+// ---- Casas fuera de la cuadrícula: un fallo de edgeSite (radio con decimales) colocaba alguna casa en una casilla «con
+// decimales»; al acabarla el juego se paraba un segundo y medio. Si una partida guardada tiene alguna, se quita (sus
+// vecinos se buscan otra) ----
+let offGridT = 0;
+SYSTEMS.push(dt => {
+  if (!world || (offGridT -= dt) > 0) return; offGridT = 20;
+  for (const g of villages) for (const key of ['houses', 'stores', 'towers']) {
+    const L = g[key]; if (!Array.isArray(L) || L.every(i => Number.isInteger(i))) continue;
+    for (const i of L.filter(i => !Number.isInteger(i))) {
+      delete world.objs[i]; if (g.deeds) delete g.deeds[i];
+      for (const u of villagers) if (u.home === i) u.home = null;
+      const x = Math.floor(i % W), y = Math.floor(i / W); composeRegion(x - 8, y - 12, x + 8, y + 12);
+    }
+    g[key] = L.filter(i => Number.isInteger(i));
+  }
+});

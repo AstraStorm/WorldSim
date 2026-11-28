@@ -359,12 +359,12 @@ function updateAnimals(dt){
   for (const a of animals) { const k = aCell(a.x, a.y); let l = aGrid.get(k); if (!l) aGrid.set(k, l = []); l.push(a); }
   const seasonI = seasonInfo().i, counts = {};
   for (const a of animals) counts[a.sp] = (counts[a.sp] || 0) + (a.dead ? 0 : 1);
-  const [lx0, ly0, lx1, ly1] = visibleRect(), half = (aLod = (aLod + 1) & 3), dtAll = dt, aFarLod = zoom < WAVE_ZOOM && villagers.length > 1500; // (con el mapa muy alejado y un mundo enorme, también los que se ven)
+  const [lx0, ly0, lx1, ly1] = visibleRect(), half = (aLod = (aLod + 1) & 7), dtAll = dt, aFarLod = zoom < WAVE_ZOOM && villagers.length > 1500; // (con el mapa muy alejado y un mundo enorme, también los que se ven)
   for (const a of animals) {
     if (a.dead) continue;
     // Lejos de la vista (o con el mapa entero a la vista, que se ven diminutos), los animales salvajes piensan un paso sí y otro no (con el doble de tiempo): lo mismo, con la mitad de trabajo
     let dt = dtAll;
-    if (!a.dom && !a.lead && (aFarLod || a.x < lx0 - 60 || a.x > lx1 + 60 || a.y < ly0 - 60 || a.y > ly1 + 60)) { if ((a.lod = (a.lod ?? Math.floor(Math.random() * 4)) & 3) !== half) continue; dt = dtAll * 4; } // (fuera de la vista, uno de cada cuatro pasos: en los mapas enormes hay miles)
+    if (!a.dom && !a.lead && (aFarLod || a.x < lx0 - 60 || a.x > lx1 + 60 || a.y < ly0 - 60 || a.y > ly1 + 60)) { const n = aFarLod ? 8 : 4; if (((a.lod = (a.lod ?? Math.floor(Math.random() * 8))) & (n - 1)) !== (half & (n - 1))) continue; dt = dtAll * n; } /* (con el mapa alejado y un mundo enorme, uno de cada ocho) */ // (fuera de la vista, uno de cada cuatro pasos: en los mapas enormes hay miles)
     const S = ANIMALS[a.sp], age = (yearT - a.born) / YEAR;
     a.moving = false;
     // Muerte por vejez, lava, hambre, frío o sed

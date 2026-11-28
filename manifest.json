@@ -1,8 +1,12 @@
 {
  "juego": "World Sim",
- "version": "202611282317",
- "fecha": "2026-11-28 23:17",
+ "version": "202611290008",
+ "fecha": "2026-11-29 00:08",
  "novedades": [
+  {
+   "fecha": "2026-11-28",
+   "texto": "Rendimiento con mundos enormes (miles de vecinos): de ~1-2 fps a ~12-20 fps en una partida de 3.200 habitantes y 30 pueblos"
+  },
   {
    "fecha": "2026-11-28",
    "texto": "La pantalla de nueva era se cierra sola a los 5 segundos (con la cuenta atrás en el botón)"
@@ -46,14 +50,10 @@
   {
    "fecha": "2026-11-28",
    "texto": "Barcos que ya no se quedan clavados junto a la costa (se empujaban entre ellos); tren que sí se construye (estación en las afueras, también entre la capital y sus ciudades, sin perder el carbón); avenidas rectas de antes rehechas con curvas; colonias de ultramar repobladas y sobre sus ruinas; caminos de verdad en las rutas comerciales, empedrados y con venta; ciudades con oficio; «Nueva X» con su fiesta; faro en los puertos con tráfico; icono de la pestaña"
-  },
-  {
-   "fecha": "2026-11-28",
-   "texto": "Ciudades nuevas que crecen: la capital sigue mandando familias (y madera) los primeros días, una ciudad joven no se abandona mientras la capital pueda repoblarla, y la siguiente ciudad se funda sobre las ruinas de la que murió aprovechando las casas en pie"
   }
  ],
  "archivos": {
-  "index.html": "d1e184229fbfef51bd9ab1d41f2d6c74cbf8abf9",
+  "index.html": "eb7a59b37ed95e5ebab25b831ad44d314ad7849f",
   "css/estilo.css": "eb2c6a0c3b417250272a46180e1767d087996425",
   "js/agencia.js": "dd15e5ae8fa08af254622aba102dafae859910b9",
   "js/aldeanos.js": "4bb46d4f7bf6891471e6d12fd0b70de52fdf3ebe",
@@ -61,7 +61,7 @@
   "js/anexiones.js": "3964c6742aaa12b345eda176610995890da0903f",
   "js/arbolciencia.js": "6adbc98342ac7094fd87acfd46ddd5176d4e1afd",
   "js/armas.js": "344fd9b75d56a80d749751772348897c10d784d6",
-  "js/arte.js": "6fca4a056b4b9ae2a80ce15a095c1efc123b94f2",
+  "js/arte.js": "eed98ca6f2415d832043e655c5699ed6273cecdd",
   "js/arte_mapa.js": "a16152d95bae935112098770f82d4862bc7e21fc",
   "js/automatizacion.js": "b0c9d760d1de77a37eebb4c7b97d47130dbd35b5",
   "js/aviacion.js": "53e2c5412bf2c146902812e3eca2f9bd7c8090b3",
@@ -96,7 +96,7 @@
   "js/demografia.js": "3a46a42fc29851904299811a3be07de18e40376a",
   "js/deportes.js": "927391a504dc4ee10cd72a9ccfe8f142b26c6666",
   "js/desastres.js": "23541979f0e423ad609c9a9d056434f539d00266",
-  "js/devocion.js": "48a998deb46e8bf106ce3620ba967d47ad620e29",
+  "js/devocion.js": "7ac017d97ac63971f81b469fe4850422c30c5165",
   "js/digital.js": "78743a73f5639a2d4e25ec087292c11fe4010be7",
   "js/documentos.js": "5b297799cde31f243fdb78a3be57c1209f89b14d",
   "js/economia.js": "1ccf053a9874649878cfdde439c11e77226f3ca0",
@@ -113,7 +113,7 @@
   "js/estrategia.js": "ad7c24c9150c3d45f8cfb8ef88f4532a8a660673",
   "js/fabricas.js": "6a15001d8d37e15741bcdcd5bb8a12306d824304",
   "js/fama.js": "b08481a1ae524cb62a905cf053a3dfd71bc601a1",
-  "js/fauna.js": "1b989ac242d5582dbe53abdb56294d90e480dbaf",
+  "js/fauna.js": "8798d0a40dc4d5d7e82e38fe5e14abd35f4a0faf",
   "js/fenomenos.js": "1ebb36e5885700b76c2934a1cf2bf01ac183fdc3",
   "js/fichas.js": "1d748cb1fb7f5459f5e4794f8c831e3dbb9a7359",
   "js/globos.js": "955b67ce3b9dd8c36b7ee965f9f05f4fb8bd9d39",
@@ -159,14 +159,14 @@
   "js/puertos.js": "17d580a94140712ffdfdc10a6731bf8942ba6cf1",
   "js/redes.js": "218c16e9fffa5fde1b9391e6d48d212e81c4d357",
   "js/regimenes.js": "7573d0d69c7a331715b2c4ee302711d39a47490a",
-  "js/rendimiento.js": "8a017a0930fec4da72512422b0f273c3eeb51fd1",
+  "js/rendimiento.js": "8ddace2c9bfe5d0c71552472b58990fefaeaf85b",
   "js/renovables.js": "7f3d36c46afb3bed99dc3e25a0b96d34efd934dd",
   "js/reportar.js": "93fac558b1d4b0711bc6617658b4f350836d9021",
   "js/rescate.js": "d21e0bb80c7639eb13d89dace4a5553c498a6853",
   "js/riqueza.js": "4892a6f4ccbad0af3fb0e56904917b40d364fb12",
   "js/rutas.js": "b3a398612800b03c8500b4a7b2c0e230a7f4ac82",
   "js/sindicatos.js": "60c853713a568cae611e72d1f94ed036cb344d4b",
-  "js/sociedad.js": "0c60144392698a947bb10a8c422ff0107a69ef60",
+  "js/sociedad.js": "74f6ef84c7b209a6ebdc66b78e850aadb07ae8d7",
   "js/sonido.js": "59d02d23305c1cd915f05be3262d7a642c59d7be",
   "js/susurros.js": "c14a7062b82b2ecdfc60d99aa9669fc0bb2afc5f",
   "js/terrorismo.js": "a2285a3dfa1180fc7b7922eadf05f9f189970d6e",
@@ -175,8 +175,8 @@
   "js/tratados.js": "6c10a4f4d1ce877a8df6e2d586e70519fce5d04e",
   "js/ui.js": "87256f0f01b8aa2a5b9d282c0a2a538dce73cf85",
   "js/union.js": "782e8ad95ca315f653ce4d2df76f59886e5ac1d6",
-  "js/urbanismo.js": "38bd9784b6f3c8d1366604096835f7051ff561fc",
-  "js/vegetacion.js": "74521fdfed5f39e0dceb639c670802cfdc40adab",
+  "js/urbanismo.js": "d0ddbb04d32ded43446d55af6213d83efac301cb",
+  "js/vegetacion.js": "b0a9b3c158ce635d8b1b2bc9ca2e75efe160c031",
   "js/vida.js": "2fca663a0d538b7d713ddf84ee9c89d69dcf6b66",
   "js/visitas.js": "5ae62a73b96064c44cf473c03ed02d831401bd82",
   "js/vista.js": "53eb990be707145e904c94207f3f5b85cc49f430",

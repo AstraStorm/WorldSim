@@ -200,7 +200,7 @@ function frontSite(g, kind){
 }
 // Dentro ya no cabe: un solar en el borde, pegado a lo construido (luego el repaso de calles le abre camino)
 function edgeSite(g, kind, towns){
-  const r0 = townRadius(g), R = Math.min(50, r0 + 16), cx = Math.round(g.fx), cy = Math.round(g.fy), cand = [];
+  const r0 = townRadius(g), R = Math.round(Math.min(50, r0 + 16)), cx /* (entero: con un radio con decimales salían solares fuera de la cuadrícula) */ = Math.round(g.fx), cy = Math.round(g.fy), cand = [];
   const own = buildingsOf(g).map(b => [b % W, (b / W) | 0]);
   for (let dy = -R; dy <= R; dy += 2) for (let dx = -R; dx <= R; dx += 2) {
     const d = Math.hypot(dx, dy * 1.2); if (d < 6 || d > R) continue;

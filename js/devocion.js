@@ -66,7 +66,9 @@ function fireworksShow(g, secs, why){
   if (!canFireworks(g) || !popOf(g)) return;
   fwQueue.push({ g:g.id, until:yearT + secs, why, started:false, secs });
 }
+const FW_MAX = 5000; // chispas a la vez como mucho (con 30 pueblos de fiesta a la vez llegaban a 40.000)
 function fwLaunch(g, cx, cy, big){
+  if (fireworks.length > FW_MAX) return;
   const [r, gg, b] = villageColor(g), cols = [`rgb(${Math.min(255, r + 60)},${Math.min(255, gg + 60)},${Math.min(255, b + 60)})`, ...FW_COLS];
   const kind = FW_KINDS[Math.floor(Math.random() * FW_KINDS.length)];
   fireworks.push({ x:cx + (Math.random() - .5) * 30, y:cy, vx:(Math.random() - .5) * 14, vy:-(130 + Math.random() * 60) * (big ? 1.15 : 1), fuse:1.1 + Math.random() * .7, t:0, rocket:true, kind,
@@ -140,7 +142,7 @@ function drawFireworks(){
     if (f.rocket) { vctx.globalAlpha = .35; vctx.fillStyle = '#ffd890'; vctx.fillRect(x - 2, y - 2, 6, 6); vctx.globalAlpha = 1; vctx.fillStyle = '#fff6d8'; vctx.fillRect(x, y, f.mini ? 1 : 2, f.mini ? 1 : 2); continue; }
     const a = Math.max(0, 1 - f.t / f.life), tw = f.crackle ? (Math.random() < .5 ? 1 : .2) : 1;
     const sz = f.ember ? 1 : f.thick ? 3 : 2; vctx.globalAlpha = a * tw * (f.ember ? .6 : 1); vctx.fillStyle = f.col; vctx.fillRect(x, y, sz, sz);
-    if (!f.ember) { vctx.globalAlpha = a * .3; vctx.fillRect(x - 2, y - 2, sz + 4, sz + 4); vctx.globalAlpha = a * .7; vctx.fillStyle = '#ffffff'; vctx.fillRect(x, y, 1, 1); } // el halo de cada chispa y su centro blanco
+    if (!f.ember && zoom >= WAVE_ZOOM) { vctx.globalAlpha = a * .3; vctx.fillRect(x - 2, y - 2, sz + 4, sz + 4); vctx.globalAlpha = a * .7; vctx.fillStyle = '#ffffff'; vctx.fillRect(x, y, 1, 1); } // el halo de cada chispa y su centro blanco
   }
   vctx.restore();
 }

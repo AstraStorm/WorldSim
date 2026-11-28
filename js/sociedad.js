@@ -3088,29 +3088,22 @@ function villagersNear(x, y){
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const L = vGrid.get(cx + dx + (cy + dy) * 4096); if (L) for (const u of L) out.push(u); }
   return out;
 }
-function updateVillagers(dtAll){
-  if (!world) return;
-  let dt = dtAll; const [lx0, ly0, lx1, ly1] = visibleRect(), lod = villagers.length > 250, lodN = gameSpeed >= 4 ? 4 : 2; vLodPh = (vLodPh + 1) & 7; /* (a x4 y x5, los que no se ven, uno de cada cuatro pasos) */
-  // Con el mapa muy alejado y miles de vecinos, los que se ven (puntitos de pocos píxeles) también se actualizan por turnos, con el tiempo junto
-  const farN = window.FARN || (!lod || zoom >= .8 ? 1 : villagers.length > 2400 && zoom < .45 ? 8 : villagers.length > 1200 && zoom < .45 ? 4 : villagers.length > 600 ? 2 : 1), nowR = performance.now();
-  // (los que se actualizan por turnos guardan de dónde venían: el dibujo de lejos los desliza entre una vez y otra, sin saltos)
-  let thinkLeft = Math.ceil((8 + villagers.length / 25) * Math.min(2, dtAll / .1)), thinkMs = 0; // decisiones por paso (pensar por turnos), según el tiempo que avanza el paso
-  // (y con tope de tiempo: con miles de vecinos, elegir trabajo y buscar sitio era lo que más costaba de todo el juego)
-  routeMs = ROUTE_BUDGET * (1 - Math.min(2, dtAll / .1)); // (presupuesto de búsquedas de camino de este paso, según el tiempo que avanza: humanos.js)
-  updateArrows(dt);
-  updateTravelers(dt);
-  // (rendimiento) quién está asaltando, una vez por paso: así cada aldeano no repasa a todos los demás
-  let anyWar = false; for (const r of rels.values()) if (r.war) { anyWar = true; break; }
-  const assaulters = anyWar ? villagers.filter(u => !u.dead && !u.away && u.task && u.task.k === 'asalto') : [];
-  for (const v of villagers) {
+// Lo que hace cada vecino en un paso (separado del bucle: una función más pequeña que el motor de JavaScript sí optimiza)
+function villagerStep(v, S){
+  const { dtAll, lod, farN, lx0, lx1, ly0, ly1, lodN, nowR, anyWar, assaulters } = S; let dt = dtAll;
     v.moving = false;
-    if (v.dead) continue;
-    if (v.away) continue; // de viaje (caravana o diplomático)
+    if (v.dead) return;
+    if (v.away) return; // de viaje (caravana o diplomático)
     dt = dtAll;
-    if (lod && v !== follow && !v.enemy && !v.foe && !v.fogata && !(v.task && (v.task.k === 'asalto' || v.task.k === 'apagar' || v.task.k === 'guardia')) && (farN > 1 || v.x < lx0 - 80 || v.x > lx1 + 80 || v.y < ly0 - 80 || v.y > ly1 + 80)) { const n = v.x < lx0 - 80 || v.x > lx1 + 80 || v.y < ly0 - 80 || v.y > ly1 + 80 ? Math.max(lodN, farN) : farN; if ((refOf(v) & (n - 1)) !== (vLodPh & (n - 1))) continue; dt = dtAll * n; v._lx = v.x; v._ly = v.y; v._lt = nowR; v._ln = n * dtAll * 1000 / Math.max(1, gameSpeed); }
+    if (lod && v !== follow && !v.enemy && !v.foe && !v.fogata && !(v.task && (v.task.k === 'asalto' || v.task.k === 'apagar' || v.task.k === 'guardia')) && (farN > 1 || v.x < lx0 - 80 || v.x > lx1 + 80 || v.y < ly0 - 80 || v.y > ly1 + 80)) { const n = v.x < lx0 - 80 || v.x > lx1 + 80 || v.y < ly0 - 80 || v.y > ly1 + 80 ? Math.max(lodN, farN) : farN;
+      const ready = !v.task && !(v.wait > 0) && !v.sleep && !(v.actT > 0); // (quien está libre para decidir no espera a su turno)
+      if (!ready && (refOf(v) & (n - 1)) !== (vLodPh & (n - 1))) return;
+      const el = v.lpT != null ? yearT - v.lpT : -1; dt = el > 0 && el < dtAll * n * 2 ? el : dtAll * n; // (el tiempo desde la última vez, exacto)
+      v._lx = v.x; v._ly = v.y; v._lt = nowR; v._ln = n * dtAll * 1000 / Math.max(1, gameSpeed); }
     else v._ln = 0;
+    v.lpT = yearT;
     if (!isFinite(v.x) || !isFinite(v.y)) { const g0 = villageById(v.vid); window.__nanLog = (window.__nanLog || []).concat([v.task && (v.task.job || v.task.k)]).slice(-20); v.x = g0 ? g0.fx * T + 2 : PW / 2; v.y = g0 ? g0.fy * T + 6 : PH / 2; v.task = null; v.route = null; } // por si alguna cuenta sale mal
-    if (v.appear < .25) { v.appear += dt; continue; }
+    if (v.appear < .25) { v.appear += dt; return; }
     if (v.born === undefined) lifeFields(v, Math.floor(v.x / T), Math.floor(v.y / T), 3 + Math.random() * 6, Math.random);
     // La corriente del río arrastra a quien nada en él (más fuerte en los rápidos)
     const ri = Math.floor(v.y / T) * W + Math.floor(v.x / T);
@@ -3123,20 +3116,20 @@ function updateVillagers(dtAll){
     if (v.swims === false && !v.boat && inWater(v.x, v.y)) {
       if (yearT - (v.offBoat ?? -1e9) < 15) { landAt(v, v.x, v.y); v.offBoat = -1e9; } // recién bajado de la barca: a tierra, no al agua
       v.drownT = (v.drownT || 0) + dt;
-      if (v.drownT > 4) { notify(`${v.name} no sabía nadar y se ha ahogado`, { x:v.x, y:v.y }); releaseTask(v); killVillager(v, 'ahogado'); continue; }
+      if (v.drownT > 4) { notify(`${v.name} no sabía nadar y se ha ahogado`, { x:v.x, y:v.y }); releaseTask(v); killVillager(v, 'ahogado'); return; }
     } else v.drownT = 0;
     // Necesidades: comer, beber, abrigo; si fallan mucho tiempo, muere
     const age = (yearT - v.born) / YEAR, child = age < ADULT_H;
     let g = villageById(v.vid);
-    if (age > v.life * (hasHosp(g) ? 1.12 : 1)) { killVillager(v, 'vejez'); continue; }
+    if (age > v.life * (hasHosp(g) ? 1.12 : 1)) { killVillager(v, 'vejez'); return; }
     const nut = Math.abs((v.ate ?? .5) - (v.diet ?? .5)); v.mal = nut > .3; const tHere = tempAt(ri); // (la temperatura de su casilla, una sola vez)
     const tough = v.task && v.task.k === 'asalto' ? .6 : 1; // los soldados en campaña aguantan más el hambre y la sed
     v.food = Math.max(0, v.food - dt * (v.mal ? 1.4 : nut < .15 ? .9 : 1) * (v.sleep ? .5 : 1) * tough / (child ? 190 : 160)); v.water = Math.max(0, v.water - dt * (v.sleep ? .5 : 1) * (tHere > 28 ? 1.3 : 1) * tough / (child ? 190 : 200)); // (beber les dura algo más de un día; antes, dos tercios, y media aldea estaba siempre yendo a por agua)
-    if (v.food <= 0) { v.starve += dt; if (v.starve > 25) { killVillager(v, 'hambre'); continue; } } else v.starve = 0;
+    if (v.food <= 0) { v.starve += dt; if (v.starve > 25) { killVillager(v, 'hambre'); return; } } else v.starve = 0;
     if (v.water <= 0) { v.thirst += dt;
       // (en su pueblo, con pozos, cántaros o nieve, nadie se muere de sed en casa: beben de la reserva de casa y a los niños les dan de beber sus padres)
       if (v.thirst > 20 && g && !v.away && !v.boat && Math.hypot(v.x / T - g.fx, v.y / T - g.fy) < 25 && (wellsOf(g).length || (g.jars || 0) >= 1 || (typeof snowA !== 'undefined' && snowA))) { v.water = .35; v.thirst = 0; if ((g.jars || 0) >= 1) g.jars -= 1; floats.push({ x:v.x, y:v.y - 12, txt:ageOf(v) < ADULT_H ? 'le dan de beber' : 'bebe de la tinaja', col:'#9cc8f0', life:0 }); }
-      else if (v.thirst > 50) { killVillager(v, 'sed'); continue; } } else v.thirst = 0; // (sin beber nada, un buen rato: no al primer momento de sed)
+      else if (v.thirst > 50) { killVillager(v, 'sed'); return; } } else v.thirst = 0; // (sin beber nada, un buen rato: no al primer momento de sed)
     // El abrigo (hoguera, casa) solo calienta cuando hace frío, hasta unos 18 °C; con calor, la casa da algo de sombra
     // Lejos de cualquier refugio y helándose: se paran y encienden una fogata donde están (si no llueve)
     if (v.fogata && (yearT > v.fogata.t || Math.hypot(v.fogata.x - v.x, v.fogata.y - v.y) > 10)) v.fogata = null;
@@ -3150,10 +3143,10 @@ function updateVillagers(dtAll){
     // El golpe de calor llega sobre todo a quien está sediento y trabajando al sol: bien bebido y a la sombra se aguanta mucho más
     const hydr = v.water > .6 ? .35 : v.water > .3 ? .6 : 1, still = shelter || shade || v.sleep ? .5 : 1;
     v.hot = temp > hot ? v.hot + dt * (temp - hot) * hydr * still / (90 * (1 + (v.fit || 0) * .4)) : Math.max(0, v.hot - dt * (shelter || shade ? .15 : .1));
-    if (v.chill >= 1) { killVillager(v, 'frío'); continue; }
+    if (v.chill >= 1) { killVillager(v, 'frío'); return; }
     // Quien se está helando deja lo que hace y corre a una casa o edificio caliente (lluvia.js); los niños, antes
     if (g && v.chill > (child ? .15 : .3) && !shelter && !v.boat && !(v.task && ['refugio', 'asalto'].includes(v.task.k))) { const p = shelterTarget(v, g, true); if (p) { releaseTask(v); v.task = p; v.lastD = Infinity; } }
-    if (v.hot >= 1) { killVillager(v, 'calor'); continue; }
+    if (v.hot >= 1) { killVillager(v, 'calor'); return; }
     if (g && v.hot > .4 && v.task && !['beber', 'asalto', 'trabajando', 'refugio'].includes(v.task.k) && !v.boat) { // acalorados: a beber y, si ya han bebido, a la sombra de una casa hasta que baje el sol
       const p = v.water < .7 ? drinkSpot(v, g) : null, s = !p && !shelter ? shelterTarget(v, g, false) : null;
       if (p) { releaseTask(v); v.task = { k:'beber', ...p }; v.lastD = Infinity; } else if (s) { releaseTask(v); v.task = s; v.lastD = Infinity; }
@@ -3163,7 +3156,7 @@ function updateVillagers(dtAll){
       const tx = Math.floor(v.x / T), ty = Math.floor(v.y / T);
       let best = null, bd = 40;
       for (const h of villages) { const d = Math.hypot(h.fx - tx, h.fy - ty); if (d < bd && world.objs[h.fx + h.fy * W]) { bd = d; best = h; } }
-      g = best || makeVillage(tx, ty) || liveTowns().sort((a, b) => Math.hypot(a.fx - tx, a.fy - ty) - Math.hypot(b.fx - tx, b.fy - ty))[0]; if (!g) { v.wait = 1; continue; } // (sin sitio para fundar: con los del pueblo más cercano)
+      g = best || makeVillage(tx, ty) || liveTowns().sort((a, b) => Math.hypot(a.fx - tx, a.fy - ty) - Math.hypot(b.fx - tx, b.fy - ty))[0]; if (!g) { v.wait = 1; return; } // (sin sitio para fundar: con los del pueblo más cercano)
       v.vid = g.id;
     }
     // Si el hambre aprieta de verdad y no llega a la hoguera, tira de las provisiones de la aldea
@@ -3187,8 +3180,8 @@ function updateVillagers(dtAll){
     if (v.enemy && !v.enemy.dead) {
       if (v.sleep) v.sleep = false;
       const armed = v.weapon && !child;
-      if (armed || (v.task && v.task.k === 'asalto')) { if (fightPerson(v, v.enemy, dt)) continue; }
-      else { if (v.actT > 0) { v.actT = 0; v.onDone = null; } releaseTask(v); v.task = null; vGo(v, ...fireSpot(v, g), dt, true); continue; }
+      if (armed || (v.task && v.task.k === 'asalto')) { if (fightPerson(v, v.enemy, dt)) return; }
+      else { if (v.actT > 0) { v.actT = 0; v.onDone = null; } releaseTask(v); v.task = null; vGo(v, ...fireSpot(v, g), dt, true); return; }
     }
     if (g.alarm && yearT < g.alarm.until && v.weapon && !child && !v.enemy && !v.boat && (!v.task || !['asalto', 'volver', 'beber', 'comer', 'guardia'].includes(v.task.k))) {
       const ps = g.alarm.posts, k = villagersOf(g.id).filter(u => u.vid === g.id && u.weapon).indexOf(v), p = ps[(k < 0 ? 0 : k) % ps.length];
@@ -3199,7 +3192,7 @@ function updateVillagers(dtAll){
       if (!hg || !hg.port || !L) v.navalHome = null;
       else if (vGo(v, L[0], L[1], dt, true)) { const h = [(hg.port.launch % W) * T + 2, ((hg.port.launch / W) | 0) * T + 3], wn = nb4i(pxTile(L)).find(n => openWater(n)), route = wn != null && waterRoute(wn, hg.port.launch); v.navalHome = null;
         if (route) { const path = route.slice(), f = path.shift() || h; v.away = true; v.task = { k:'viaje' }; travelers.push({ kind:'regreso', v, from:hg.id, to:hg.id, x:L[0], y:L[1], tx:f[0], ty:f[1], path, hx:h[0], hy:h[1], sea:true, phase:'ida', dir:1 }); } else v.task = { k:'volver' }; }
-      continue;
+      return;
     }
     if (v.task && v.task.k === 'asalto' && (v.water < .3 || v.food < .22)) { // en campaña tiran de los víveres que llevan encima (3 raciones por soldado); sin víveres, la sed y el hambre pueden más que la guerra
       const G = v.task.grp, wi = Math.floor(v.y / T) * W + Math.floor(v.x / T), fresh = nb4i(wi).some(n => FRESH(world.biome[n]) && !dried(n));
@@ -3224,13 +3217,13 @@ function updateVillagers(dtAll){
             if (!r.war.campMsg || yearT - r.war.campMsg > DAY_LEN) { r.war.campMsg = yearT; notify(`Se hace de noche: las tropas de ${g.name} acampan de camino a ${eg.name}${hide ? ' en tiendas de pieles' : ''}`, { x:G.camp.x, y:G.camp.y }); }
           } else G.campFail = yearT + 20;
         }
-        if (G.camp) { const k = G.ps.indexOf(v), a = k / Math.max(1, G.ps.length) * Math.PI * 2; if (vGo(v, G.camp.x + Math.cos(a) * 9, G.camp.y + Math.sin(a) * 6 + 2, dt)) { v.moving = false; v.dir = G.camp.x < v.x ? -1 : 1; } continue; }
+        if (G.camp) { const k = G.ps.indexOf(v), a = k / Math.max(1, G.ps.length) * Math.PI * 2; if (vGo(v, G.camp.x + Math.cos(a) * 9, G.camp.y + Math.sin(a) * 6 + 2, dt)) { v.moving = false; v.dir = G.camp.x < v.x ? -1 : 1; } return; }
       }
       if (eg && r && r.war && G && !G.go) {
         const alive = G.ps.filter(u => !u.dead && u.task && u.task.k === 'asalto');
         if ((yearT > G.until || alive.every(u => Math.hypot(u.x - G.rx, u.y - G.ry) < 20)) && (!G.pont || pontWork(G, g, alive))) { G.go = true; // (si hay que tender un puente de troncos, antes lo hacen: pontones.js)
           if (alive.length > 1) notify(`Las tropas de ${g.name} se han reunido: atacan ${eg.name} todas a la vez`, { x:G.rx, y:G.ry }); }
-        else { vGo(v, G.rx + (G.ps.indexOf(v) % 3 - 1) * 5, G.ry + Math.floor(G.ps.indexOf(v) / 3) * 4, dt); continue; }
+        else { vGo(v, G.rx + (G.ps.indexOf(v) % 3 - 1) * 5, G.ry + Math.floor(G.ps.indexOf(v) / 3) * 4, dt); return; }
       }
       if (!eg || !r || !r.war) { v.task = { k:'volver' }; }
       else if (Math.hypot(v.x / T - eg.fx, v.y / T - eg.fy) < 6) { // en el corazón del pueblo enemigo y nadie lo defiende: saqueo
@@ -3240,7 +3233,7 @@ function updateVillagers(dtAll){
         r.war.loots = (r.war.loots || 0) + 1; if (v.task.grp) v.task.grp.loot = true; milOf(g).xp += 1; milLearn(g);
         // Conquista: sin nadie armado que les defienda, o muy pocos, o tras varios saqueos, el pueblo pasa a ser suyo
         const defArmed = villagersOf(eg.id).filter(u => !u.dead && u.vid === eg.id && u.weapon).length;
-        if (popOf(eg) > 0 && (defArmed === 0 || popOf(eg) <= 4 || r.war.loots >= 3) && (hasLaw(g, 'expansion') || Math.random() < .5)) { conquer(nationOf(g), eg, r); v.task = { k:'volver' }; continue; }
+        if (popOf(eg) > 0 && (defArmed === 0 || popOf(eg) <= 4 || r.war.loots >= 3) && (hasLaw(g, 'expansion') || Math.random() < .5)) { conquer(nationOf(g), eg, r); v.task = { k:'volver' }; return; }
         if (!r.war.lootMsgT || yearT - r.war.lootMsgT > 40) { r.war.lootMsgT = yearT; notify(`Los de ${g.name} saquean ${eg.name}`, { x:v.x, y:v.y }); misfortune(eg, 'guerra'); }
         v.task = { k:'volver' };
       } else {
@@ -3251,14 +3244,14 @@ function updateVillagers(dtAll){
           for (const u of G.ps) if (!u.dead && u.task && u.task.k === 'asalto' && Math.random() < .6) floats.push({ x:u.x, y:u.y - 14, txt:['¡A la carga!', '¡Adelante!', '¡Aaaah!', `¡Por ${nationOf(g).name}!`][Math.floor(Math.random() * 4)], col:'#ffd0a0', life:0 });
           if (G.ps.length >= 4 && (!r.war.chargeMsg || yearT - r.war.chargeMsg > 60)) { r.war.chargeMsg = yearT; notify(`¡Las tropas de ${g.name} cargan contra ${eg.name}!`, { x:v.x, y:v.y }); }
         }
-        if (G && G.charge && near) { vGo(v, v.task.x, v.task.y, dt, true); continue; }
+        if (G && G.charge && near) { vGo(v, v.task.x, v.task.y, dt, true); return; }
         // En formación mientras están lejos: el de cabeza marca el paso y los demás van en su sitio
         if (G && G.go && G.form && !near) {
           const alive = G.ps.filter(u => !u.dead && u.task && u.task.k === 'asalto'), lead = alive[0], k = alive.indexOf(v);
-          if (lead && lead !== v && k > 0) { const dx = lead.task.x - lead.x, dy = lead.task.y - lead.y, dl = Math.hypot(dx, dy) || 1, fx = dx / dl, fy = dy / dl, [back, side] = formSlot(G.form, k - 1, alive.length - 1); vGo(v, lead.x - fx * back * 6 - fy * side * 6, lead.y - fy * back * 6 + fx * side * 6, dt, true); continue; } // en su sitio de la formación, detrás del de cabeza
-          if (lead === v) { vGo(v, v.task.x, v.task.y, dt * .7); continue; }
+          if (lead && lead !== v && k > 0) { const dx = lead.task.x - lead.x, dy = lead.task.y - lead.y, dl = Math.hypot(dx, dy) || 1, fx = dx / dl, fy = dy / dl, [back, side] = formSlot(G.form, k - 1, alive.length - 1); vGo(v, lead.x - fx * back * 6 - fy * side * 6, lead.y - fy * back * 6 + fx * side * 6, dt, true); return; } // en su sitio de la formación, detrás del de cabeza
+          if (lead === v) { vGo(v, v.task.x, v.task.y, dt * .7); return; }
         }
-        vGo(v, v.task.x, v.task.y, dt, !!(G && G.field)); continue; // a la batalla campal, corriendo
+        vGo(v, v.task.x, v.task.y, dt, !!(G && G.field)); return; // a la batalla campal, corriendo
       }
     }
     // Miedo al fuego: si arde algo a su lado, huyen (los que van a apagarlo, no)
@@ -3271,13 +3264,13 @@ function updateVillagers(dtAll){
         releaseTask(v); v.task = null;
         vGo(v, v.x + (v.x - (fx0[0] * T + 2)) * 4, v.y + (v.y - (fx0[1] * T + 3)) * 4, dt, true);
         const g0 = villageById(v.vid); if (g0 && !(g0.know || {}).bomberos && wellsOf(g0).length && Math.random() < dt * .05) { g0.know.bomberos = true; notify(`En ${g0.name}, después de pasar miedo con el fuego, aprenden a apagarlo con cubos de agua`, { x:v.x, y:v.y }); }
-        continue;
+        return;
       }
     }
-    if (v.foe && fightOrFlee(v, g, dt)) continue;
+    if (v.foe && fightOrFlee(v, g, dt)) return;
     if (!child && !v.oficio) v.oficio = pickOficio(g);
     // Durmiendo: hasta que se hace de día (o les despierta el hambre o la sed)
-    if (v.sleep) { if (!isNight() || v.food < .1 || v.water < .12) { v.sleep = false; v.task = null; v.wait = Math.random() * .8; } else { v.moving = false; continue; } }
+    if (v.sleep) { if (!isNight() || v.food < .1 || v.water < .12) { v.sleep = false; v.task = null; v.wait = Math.random() * .8; } else { v.moving = false; return; } }
     // Al caer la noche dejan lo que no sea urgente (lo que llevan encima, lo dejan antes) y se van a dormir
     if (isNight() && !v.boat && !(v.actT > 0) && (!v.task || !['dormir', 'volver', 'beber', 'comer', 'trabajando', 'alumbrar', 'encender', 'ritual', 'asalto', 'viaje', 'votar', 'protesta', 'golpe', 'reprimir', 'detenido', 'guardia', 'atleta', 'espectador', 'jugar'].includes(v.task.k)) && v.food > .2 && v.water > .25) {
       releaseTask(v); if (v.carry) v.task = { k:'volver' };
@@ -3290,20 +3283,20 @@ function updateVillagers(dtAll){
     }
     // Con mucha sed o hambre se deja lo que se esté haciendo (un ritual, una votación, un oficio largo...) para ir a beber o comer
     if (v.actT > 0 && (v.water < .15 || v.food < .1) && v.task && !['beber', 'comer', 'asalto', 'apagar', 'detenido', 'curarse'].includes(v.task.k) && !['beber', 'comer'].includes(v.task.job) && !v.boat) { v.actT = 0; v.onDone = null; releaseTask(v); v.task = null; v.wait = 0; }
-    if (v.actT > 0) { v.actT -= dt; v.walk = 0; if (v.actT <= 0) { const had = v.carry, tk0 = v.task; if (v.onDone) v.onDone(); v.onDone = null; if (tk0 && !v.carry && !UNPAID.has(tk0.k)) payWage(v, g, 3); /* obras, oficios y servicios también se pagan */ if (v.carry && v.carry !== had) { if (v.cart) v.carry.n = Math.round(v.carry.n * 2.5); gainText(v); } if (v.task === tk0) v.task = v.carry ? { k:'volver' } : null; } continue; } // (si al acabar se ha puesto otra tarea, se respeta)
-    if (v.wait > 0) { v.wait -= dt; continue; }
+    if (v.actT > 0) { v.actT -= dt; v.walk = 0; if (v.actT <= 0) { const had = v.carry, tk0 = v.task; if (v.onDone) v.onDone(); v.onDone = null; if (tk0 && !v.carry && !UNPAID.has(tk0.k)) payWage(v, g, 3); /* obras, oficios y servicios también se pagan */ if (v.carry && v.carry !== had) { if (v.cart) v.carry.n = Math.round(v.carry.n * 2.5); gainText(v); } if (v.task === tk0) v.task = v.carry ? { k:'volver' } : null; } return; } // (si al acabar se ha puesto otra tarea, se respeta)
+    if (v.wait > 0) { v.wait -= dt; return; }
     if (!v.task && v.carry) v.task = { k:'volver' }; // lo que lleva encima, primero a casa
     if (!v.task) {
       // Por turnos: cada paso solo deciden unos cuantos (los demás esperan unas décimas); con mucha sed o hambre, al momento
-      if ((thinkLeft <= 0 || thinkMs > (window.THINK_MS || THINK_MS)) && v.water > .2 && v.food > .2) { v.wait = .08 + Math.random() * .2; continue; }
-      thinkLeft--; const th0 = performance.now();
+      if ((S.thinkLeft <= 0 || S.thinkMs > (window.THINK_MS || THINK_MS)) && v.water > .2 && v.food > .2) { v.wait = .08 + Math.random() * .2; return; }
+      S.thinkLeft--; const th0 = performance.now();
       const [fx, fy] = fireXY(g);
       if (v.water < .5) { const p = drinkSpot(v, g); v.task = p ? { k:'beber', ...p } : null; }
       else if (v.food < .5 && canEat(v, g)) v.task = { k:'comer', ...eatSpot(v, g) };
       else if (child) { v.task = kidTask(v, g); if (!v.task) { const p = siteNear(g, 1, 4, (x, y) => tileFree(x, y)); v.task = p ? { k:'pasear', x:p[0] * T + 2, y:p[1] * T + 3 } : null; } }
-      else { let job = chooseJob(v, g); if (job === 'pescar' && !v.rod && g.wood >= 2 && housesOf(g).length * 4 >= popOf(g) + 2 && villagers.filter(u => u.rod && u.vid === g.id).length < Math.ceil(popOf(g) / 3)) job = 'caña'; siteDeferred = false; let tk = setupTask(v, g, job); if (!tk && siteDeferred) { v.wait = .15 + Math.random() * .3; thinkMs += performance.now() - th0; continue; } /* (sin turno para buscar solar: luego) */ if (!tk) (g.jobFail ||= {})[job] = yearT + 30; for (let k = 0; k < 3 && !tk; k++) { const j2 = chooseJob(v, g); siteDeferred = false; tk = setupTask(v, g, j2); if (!tk && siteDeferred) break; if (!tk) g.jobFail[j2] = yearT + 30; } /* lo que no encuentra sitio se aparca un rato */ v.task = tk || setupTask(v, g, 'pasear'); if (tk) chargeWork(g, tk.k); /* las obras públicas se pagan del fondo de obras */ maybeRide(v, g); }
-      v.lastD = Infinity; v.stuckT = 0; thinkMs += performance.now() - th0; busyGen++; // (su tarea nueva cuenta para quien decida después: humanos.js)
-      if (!v.task) { v.wait = 1 + Math.random(); continue; }
+      else { let job = chooseJob(v, g); if (job === 'pescar' && !v.rod && g.wood >= 2 && housesOf(g).length * 4 >= popOf(g) + 2 && villagers.filter(u => u.rod && u.vid === g.id).length < Math.ceil(popOf(g) / 3)) job = 'caña'; siteDeferred = false; let tk = setupTask(v, g, job); if (!tk && siteDeferred) { v.wait = .15 + Math.random() * .3; S.thinkMs += performance.now() - th0; return; } /* (sin turno para buscar solar: luego) */ if (!tk) (g.jobFail ||= {})[job] = yearT + 30; for (let k = 0; k < 3 && !tk; k++) { const j2 = chooseJob(v, g); siteDeferred = false; tk = setupTask(v, g, j2); if (!tk && siteDeferred) break; if (!tk) g.jobFail[j2] = yearT + 30; } /* lo que no encuentra sitio se aparca un rato */ v.task = tk || setupTask(v, g, 'pasear'); if (tk) chargeWork(g, tk.k); /* las obras públicas se pagan del fondo de obras */ maybeRide(v, g); }
+      v.lastD = Infinity; v.stuckT = 0; S.thinkMs += performance.now() - th0; busyGen++; // (su tarea nueva cuenta para quien decida después: humanos.js)
+      if (!v.task) { v.wait = 1 + Math.random(); return; }
     }
     // El hambre y la sed mandan: si aprietan, deja lo que esté haciendo
     if (((v.hp ?? 1) < .45 || (v.sick && v.sick.t > 8)) && hasHosp(g) && !v.enemy && !v.foe && !['curarse', 'asalto', 'beber', 'comer', 'trabajando'].includes(v.task.k)) { const sb = standBy(g.hospital); if (sb) { releaseTask(v); v.task = { k:'curarse', x:sb[0], y:sb[1] }; v.lastD = Infinity; } }
@@ -3313,8 +3306,30 @@ function updateVillagers(dtAll){
       if (v.water < thirstAt && !(v.drinkFail > yearT)) { const p = drinkSpot(v, g); if (p) { releaseTask(v); v.task = { k:'beber', ...p }; v.lastD = Infinity; } else v.drinkFail = yearT + 2; } // (si no hay dónde, no se busca en cada paso)
       else if (v.food < (v.task.k === 'protesta' ? .15 : .28) && canEat(v, g)) { releaseTask(v); const [fx, fy] = fireXY(g); v.task = { k:'comer', ...eatSpot(v, g) }; v.lastD = Infinity; }
     }
-    if (v.task.k === 'capturar' && v.task.phase === 'llevar') { if (vGo(v, v.task.x, v.task.y, dt)) { const a = v.task.a; if (a && !a.dead) { a.lead = null; a.x = v.task.x; a.y = v.task.y; } v.task = null; } continue; }
+    if (v.task.k === 'capturar' && v.task.phase === 'llevar') { if (vGo(v, v.task.x, v.task.y, dt)) { const a = v.task.a; if (a && !a.dead) { a.lead = null; a.x = v.task.x; a.y = v.task.y; } v.task = null; } return; }
     runTask(v, g, dt);
+  
+}
+function updateVillagers(dtAll){
+  if (!world) return;
+  let dt = dtAll; const [lx0, ly0, lx1, ly1] = visibleRect(), lod = villagers.length > 250, lodN = gameSpeed >= 4 ? 4 : 2; vLodPh = (vLodPh + 1) & 15; /* (a x4 y x5, los que no se ven, uno de cada cuatro pasos) */
+  // Con el mapa muy alejado y miles de vecinos, los que se ven (puntitos de pocos píxeles) también se actualizan por turnos, con el tiempo junto
+  const farN = window.FARN || (!lod || zoom >= .8 ? 1 : villagers.length > 2400 && zoom < .45 ? 16 : villagers.length > 1200 && zoom < .45 ? 4 : villagers.length > 600 ? 2 : 1), nowR = performance.now();
+  // (los que se actualizan por turnos guardan de dónde venían: el dibujo de lejos los desliza entre una vez y otra, sin saltos)
+  let thinkLeft = Math.ceil((8 + villagers.length / 25) * Math.min(2, dtAll / .1)), thinkMs = 0; // decisiones por paso (pensar por turnos), según el tiempo que avanza el paso
+  // (y con tope de tiempo: con miles de vecinos, elegir trabajo y buscar sitio era lo que más costaba de todo el juego)
+  routeMs = ROUTE_BUDGET * (1 - Math.min(2, dtAll / .1)); // (presupuesto de búsquedas de camino de este paso, según el tiempo que avanza: humanos.js)
+  updateArrows(dt);
+  updateTravelers(dt);
+  // (rendimiento) quién está asaltando, una vez por paso: así cada aldeano no repasa a todos los demás
+  let anyWar = false; for (const r of rels.values()) if (r.war) { anyWar = true; break; }
+  const assaulters = anyWar ? villagers.filter(u => !u.dead && !u.away && u.task && u.task.k === 'asalto') : [];
+  const S = { dtAll, lod, farN, lx0, lx1, ly0, ly1, lodN, nowR, anyWar, assaulters, thinkLeft, thinkMs };
+  // (con el mapa alejado todos van por turnos de farN: a quien no le toca se le salta aquí mismo, sin entrar en villagerStep)
+  const fast = lod && farN > 1 && farN >= lodN, ph = vLodPh & (farN - 1);
+  for (const v of villagers) {
+    if (fast && v.uid !== undefined && (v.uid & (farN - 1)) !== ph && v !== follow && !v.dead && !v.away && !v.enemy && !v.foe && !v.fogata && (v.task ? v.task.k !== 'asalto' && v.task.k !== 'apagar' && v.task.k !== 'guardia' : v.wait > 0 || v.sleep || v.actT > 0)) { v.moving = false; continue; }
+    villagerStep(v, S);
   }
   if (villagers.some(v => v.dead)) villagers = villagers.filter(v => !v.dead);
   villageClock += dtAll;
