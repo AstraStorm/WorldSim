@@ -69,8 +69,8 @@ let nukes = [], nukeFlash = 0, nukeFlashT = 0, nukeBombs = [];
 function nukeAt(x, y, o = {}){
   const cx = Math.floor(x / T), cy = Math.floor(y / T), by = o.by ? nationOf(o.by) : null;
   if (cx < 0 || cy < 0 || cx >= W || cy >= H) return { dead:0, ruined:0 };
-  const KILL = 22, BLAST = 32;
-  for (let k = 0; k < 6; k++) snd('boom', x, y, 3 - k * .3);
+  const KILL = 30, BLAST = 46; // (casillas: en el núcleo no queda nada; hasta la onda, todo dañado y ardiendo)
+  for (let k = 0; k < 8; k++) setTimeout(() => snd('boom', x, y, 3.4 - k * .3), k * 140); // (el estruendo, que retumba)
   nukeFlash = 1; nukeFlashT = performance.now(); shake = Math.max(shake || 0, 16);
   nukes.push({ x, y, t0:performance.now(), seed:Math.random() * 1000, wx:0 });
   if (nukes.length > 4) nukes.shift();
@@ -158,7 +158,7 @@ function drawNukes(){
   for (const b of nukeBombs) { const k = Math.min(1, (now - b.t0) / 1400), by = b.y - 260 * (1 - k * k); vctx.fillStyle = '#2a2c30'; vctx.beginPath(); vctx.ellipse(b.x, by, 3, 6, 0, 0, Math.PI * 2); vctx.fill(); vctx.fillStyle = '#e8c040'; vctx.fillRect(b.x - 3, by - 1, 6, 2); vctx.fillStyle = '#2a2c30'; vctx.fillRect(b.x - 4, by - 9, 8, 2); }
   // La nube en forma de hongo
   for (const N of nukes) drawMushroom(N, (now - N.t0) / 1000);
-  nukes = nukes.filter(N => (now - N.t0) / 1000 < 75);
+  nukes = nukes.filter(N => (now - N.t0) / 1000 < MUSH_LIFE);
 }
 // El símbolo de la radiactividad: círculo amarillo con las tres aspas negras
 function trefoil(x, y, r){
@@ -167,48 +167,98 @@ function trefoil(x, y, r){
   for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * Math.PI * 2 / 3; vctx.beginPath(); vctx.moveTo(x, y); vctx.arc(x, y, r * .85, a - .5, a + .5); vctx.closePath(); vctx.fill(); }
   vctx.fillStyle = '#f0d020'; vctx.beginPath(); vctx.arc(x, y, r * .28, 0, Math.PI * 2); vctx.fill(); vctx.fillStyle = '#18181a'; vctx.beginPath(); vctx.arc(x, y, r * .18, 0, Math.PI * 2); vctx.fill();
 }
-// La nube: bola de fuego blanca → naranja; la onda expansiva por el suelo; el tallo que sube; el sombrero que se ensancha,
-// gira sobre sí mismo (el anillo de humo) y se oscurece; el anillo de condensación; y al final el viento se la lleva
-function drawMushroom(N, t){
-  const x = N.x, y = N.y, S = 1.25; // (tamaño en píxeles de mundo: el hongo llega a unos 230 de alto)
-  // Onda expansiva y polvo por el suelo
-  if (t < 4) { const k = easeOut(t / 3), R = 160 * S * k; vctx.strokeStyle = `rgba(255,255,240,${.7 * (1 - t / 4)})`; vctx.lineWidth = 3; vctx.beginPath(); vctx.ellipse(x, y, R, R * .62, 0, 0, Math.PI * 2); vctx.stroke();
-    vctx.strokeStyle = `rgba(200,170,130,${.5 * (1 - t / 4)})`; vctx.lineWidth = 6; vctx.beginPath(); vctx.ellipse(x, y, R * .85, R * .52, 0, 0, Math.PI * 2); vctx.stroke(); }
-  if (t > .5 && t < 40) { const k = easeOut((t - .5) / 12), R = (40 + 70 * k) * S, a = .45 * Math.min(1, (40 - t) / 15);
-    const g = vctx.createRadialGradient(x, y, R * .2, x, y, R); g.addColorStop(0, `rgba(150,120,95,${a})`); g.addColorStop(1, 'rgba(150,120,95,0)'); vctx.fillStyle = g; vctx.beginPath(); vctx.ellipse(x, y, R, R * .45, 0, 0, Math.PI * 2); vctx.fill(); }
-  const fade = t < 30 ? 1 : Math.max(0, 1 - (t - 30) / 45), drift = t > 14 ? (t - 14) * 1.6 : 0; if (fade <= 0) return;
-  const rise = easeOut(t / 9), H = 210 * S * rise, capR = (16 + 52 * easeOut(t / 11)) * S, cx = x + drift, capY = y - 18 - H, hot = Math.max(0, 1 - t / 7);
-  const col = (k, a) => { const r = Math.round(255 * hot + (120 + k * 40) * (1 - hot)), g = Math.round((200 - 90 * (1 - hot)) * hot + (100 + k * 30) * (1 - hot)), b = Math.round(120 * hot * (1 - k) + (85 + k * 25) * (1 - hot)); return `rgba(${r},${g},${b},${a * fade})`; };
-  // El tallo: más ancho abajo, con la columna de fuego dentro al principio
-  if (t > .4) { const top = capY + capR * .5, wB = (14 + 10 * rise) * S, wT = (7 + 6 * rise) * S;
-    vctx.fillStyle = col(.2, .85); vctx.beginPath(); vctx.moveTo(x - wB, y); vctx.quadraticCurveTo(x - wT * 1.4, (y + top) / 2, cx - wT, top); vctx.lineTo(cx + wT, top); vctx.quadraticCurveTo(x + wT * 1.4, (y + top) / 2, x + wB, y); vctx.closePath(); vctx.fill();
-    if (hot > 0) { vctx.fillStyle = `rgba(255,190,80,${.8 * hot * fade})`; vctx.fillRect(cx - wT * .4, top, wT * .8, y - top); }
-    for (let k = 0; k < 7; k++) { const py = y - (y - top) * (k / 7) - ((t * 25 + k * 13) % ((y - top) / 7 + 1)), w = wT + (wB - wT) * (1 - k / 7); vctx.fillStyle = col(.35, .35); vctx.beginPath(); vctx.arc(x + (cx - x) * (1 - (py - top) / Math.max(1, y - top)) + Math.sin(k + t) * 2, py, w * .7, 0, Math.PI * 2); vctx.fill(); }
-  }
-  // El anillo de condensación (de 3 a 10 s), a media altura del tallo
-  if (t > 3 && t < 12) { const a = Math.sin((t - 3) / 9 * Math.PI) * .55 * fade, ry = y - H * .45, rr = capR * 1.25; vctx.strokeStyle = `rgba(245,248,255,${a})`; vctx.lineWidth = 3 * S; vctx.beginPath(); vctx.ellipse(x + drift * .5, ry, rr, rr * .25, 0, 0, Math.PI * 2); vctx.stroke(); }
-  // El sombrero: bocanadas que giran en torno a un anillo (el humo da la vuelta por fuera y vuelve a subir por dentro)
-  const puffs = 16, roll = t * .9;
-  for (let k = 0; k < puffs; k++) {
-    const a = k / puffs * Math.PI * 2 + roll * .15, ring = Math.sin(a + roll), px = cx + Math.cos(a) * capR * .78, py = capY + Math.sin(a) * capR * .26 + ring * capR * .12, pr = capR * (.36 + .1 * h2(k, N.seed | 0, 821));
-    const shade = .5 + .5 * Math.sin(a); vctx.fillStyle = col(shade, .9); vctx.beginPath(); vctx.arc(px, py, pr, 0, Math.PI * 2); vctx.fill();
-  }
-  const g = vctx.createRadialGradient(cx, capY - capR * .2, capR * .1, cx, capY, capR * 1.05);
-  g.addColorStop(0, hot > .2 ? `rgba(255,255,220,${.95 * fade})` : col(.9, .95)); g.addColorStop(.6, col(.55, .9)); g.addColorStop(1, col(.2, 0));
-  vctx.fillStyle = g; vctx.beginPath(); vctx.ellipse(cx, capY - capR * .1, capR * 1.05, capR * .62, 0, 0, Math.PI * 2); vctx.fill();
-  if (hot > 0) { vctx.fillStyle = `rgba(255,140,40,${.55 * hot * fade})`; vctx.beginPath(); vctx.ellipse(cx, capY + capR * .25, capR * .8, capR * .22, 0, 0, Math.PI * 2); vctx.fill(); } // el resplandor de debajo
-  // La bola de fuego del principio (antes de subir)
-  if (t < 2.5) { const k = easeOut(t / .6), R = (8 + 30 * k) * S, a = 1 - t / 2.5, fb = vctx.createRadialGradient(x, y - R * .6, 0, x, y - R * .6, R);
-    fb.addColorStop(0, `rgba(255,255,255,${a})`); fb.addColorStop(.5, `rgba(255,230,140,${a})`); fb.addColorStop(1, `rgba(255,120,30,${a * .3})`); vctx.fillStyle = fb; vctx.beginPath(); vctx.arc(x, y - R * .6, R, 0, Math.PI * 2); vctx.fill(); }
+// La nube, hecha de bocanadas de humo con volumen (luz arriba, sombra abajo) que salen del suelo, suben por el tallo y, al
+// llegar arriba, se enroscan en el anillo del sombrero (el humo baja por fuera y vuelve a subir por dentro). Cada bocanada
+// nace incandescente y se enfría de blanco a amarillo, naranja, rojo oscuro y gris; al final el viento la deshace.
+// Antes: el destello, la bola de fuego, la cúpula de condensación que se hincha y se desvanece y el anillo de polvo
+// que barre el suelo hasta muy lejos
+const MUSH_PAL = [[255, 252, 230], [255, 236, 150], [255, 196, 90], [244, 140, 52], [200, 86, 38], [140, 66, 40], [112, 76, 58], [104, 90, 80], [128, 118, 108], [150, 144, 136]];
+const puffSprites = MUSH_PAL.map(([r, g, b]) => {
+  const c = document.createElement('canvas'), S = 64; c.width = c.height = S; const x = c.getContext('2d');
+  let gr = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(.62, `rgba(${r},${g},${b},.92)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  x.globalCompositeOperation = 'source-atop'; // el volumen: luz desde arriba a la izquierda, sombra abajo
+  gr = x.createRadialGradient(S * .36, S * .3, 0, S * .36, S * .3, S * .42); gr.addColorStop(0, 'rgba(255,255,255,.38)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  gr = x.createRadialGradient(S * .62, S * .78, 0, S * .62, S * .78, S * .5); gr.addColorStop(0, 'rgba(20,10,5,.42)'); gr.addColorStop(1, 'rgba(20,10,5,0)'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  return c;
+});
+const MUSH_LIFE = 32; // segundos que dura la nube
+function mushInit(N){
+  N.parts = []; N.dust = []; N.last = N.t0;
+  const R = Math.random;
+  for (let k = 0; k < 340; k++) N.parts.push({ born:k < 50 ? R() * .8 : Math.pow(R(), 1.6) * 13, x:(R() - .5) * 22, y:0, vy:0, th:R() * Math.PI * 2, ph:R() * Math.PI * 2, rr:.25 + R() * .55, sz:.7 + R() * .6, heat:1, st:0, jit:R() });
+  for (let k = 0; k < 260; k++) { const a = R() * Math.PI * 2; N.dust.push({ a, sp:.35 + R() * .65, sz:.7 + R() * .9, born:R() * .8 }); }
 }
-// El destello que ciega toda la pantalla (en tiempo real: también se ve con el juego en pausa)
+function drawMushroom(N, t){
+  if (!N.parts) mushInit(N);
+  const now = performance.now(), dt = Math.min(.1, (now - N.last) / 1000); N.last = now;
+  const x = N.x, y = N.y, SC = 1.6, Hmax = 300 * SC, wind = t > 12 ? (t - 12) * 2.2 : 0;
+  const rise = easeOut(t / 11), capY = y - 30 - Hmax * rise, Rc = (18 + 62 * easeOut(t / 13)) * SC, cx = x + wind;
+  const fadeAll = t < MUSH_LIFE - 10 ? 1 : Math.max(0, (MUSH_LIFE - t) / 10);
+  // La cúpula de condensación: una burbuja blanca que se hincha en un segundo y se desvanece
+  if (t < 2.2) { const k = easeOut(t / 1.2), R = 210 * SC * k, a = .5 * Math.max(0, 1 - t / 2.2), g = vctx.createRadialGradient(x, y, R * .55, x, y, R);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.85, `rgba(245,248,255,${a})`); g.addColorStop(1, 'rgba(245,248,255,0)'); vctx.fillStyle = g; vctx.beginPath(); vctx.ellipse(x, y, R, R * .7, 0, 0, Math.PI * 2); vctx.fill(); }
+  // La onda de choque: un anillo brillante que corre por el suelo, y detrás el polvo
+  if (t < 5) { const k = easeOut(t / 3.6), R = 330 * SC * k, a = Math.max(0, 1 - t / 5);
+    vctx.strokeStyle = `rgba(255,250,230,${.85 * a})`; vctx.lineWidth = 4; vctx.beginPath(); vctx.ellipse(x, y, R, R * .6, 0, 0, Math.PI * 2); vctx.stroke();
+    vctx.strokeStyle = `rgba(190,150,110,${.55 * a})`; vctx.lineWidth = 14; vctx.beginPath(); vctx.ellipse(x, y, R * .93, R * .56, 0, 0, Math.PI * 2); vctx.stroke(); }
+  // El polvo que levanta la onda: bocanadas pardas que salen hacia fuera a ras de suelo y se posan
+  for (const d of N.dust) { const tt = t - d.born; if (tt < 0 || tt > 16) continue; const k = easeOut(tt / 4.5), r = 300 * SC * d.sp * k, a = .55 * Math.min(1, tt * 3) * Math.max(0, 1 - tt / 16) * fadeAll;
+    if (a < .02) continue; const px = x + Math.cos(d.a) * r + wind * .4, py = y + Math.sin(d.a) * r * .55 - 4, s = (26 + 26 * k) * SC * d.sz;
+    vctx.globalAlpha = a * .55; vctx.drawImage(puffSprites[tt < .8 ? 7 : 9], px - s / 2, py - s * .3, s, s * .45); } // (una oleada baja de polvo claro)
+  // Las bocanadas del hongo
+  const list = [];
+  for (const p of N.parts) {
+    const age = t - p.born; if (age < 0) continue;
+    if (p.h0 == null) p.h0 = p.heat = p.born > 3 ? .6 : 1; // (lo que sale más tarde, ya menos caliente)
+    p.heat = Math.max(0, p.heat - dt / (p.st ? 3.5 + p.jit * 2.5 : 1.8 + p.jit * 1.4));
+    if (p.st === 0) { // subiendo por el tallo: rápido al principio, frenando al llegar arriba
+      const target = capY - y + Rc * .25; p.vy += (-170 * SC - p.vy) * Math.min(1, dt * 2); p.y = Math.max(target, p.y + p.vy * dt);
+      p.x *= 1 - dt * .35; // (se juntan en la columna)
+      if (p.y <= target + 2) p.st = 1;
+      const w = (10 + 8 * (1 - Math.min(1, -p.y / Hmax))) * SC; list.push({ px:x + p.x + Math.sin(age * 3 + p.jit * 9) * 3 + wind * Math.min(1, -p.y / Hmax), py:y + p.y, z:-.5, s:(34 + 16 * p.sz) * SC * (.75 + .5 * Math.min(1, age)) * (1 - .35 * Math.min(1, -p.y / Hmax)), p, w });
+    } else { // en el sombrero: girando en el anillo
+      p.ph += dt * (1.6 - .9 * rise); p.th += dt * .12;
+      const ring = Rc + Math.cos(p.ph) * Rc * .48 * p.rr, px = cx + Math.cos(p.th) * ring, depth = Math.sin(p.th);
+      const py = capY + depth * ring * .28 - Math.sin(p.ph) * Rc * .42 * p.rr - (1 - p.rr) * Rc * .25;
+      list.push({ px, py, z:depth, s:(34 + 26 * p.sz) * SC * (.9 + .5 * easeOut(t / 14)), p });
+    }
+  }
+  list.sort((a, b) => a.z - b.z || b.py - a.py); // primero lo de atrás y lo de abajo
+  for (const L of list) {
+    const p = L.p, heat = p.heat * Math.max(0, 1 - t / 14) + (t < 1.5 ? 1 - t / 1.5 : 0), top = L.z < 0 ? .2 : 0; // (lo de arriba y lo de atrás, un poco más claro)
+    let ci = heat > .85 ? 0 : heat > .65 ? 1 : heat > .45 ? 2 : heat > .3 ? 3 : heat > .18 ? 4 : heat > .08 ? 5 : t < 16 ? 6 : 7;
+    if (ci >= 6 && (L.py < capY - Rc * .2 || top)) ci += 1; // las crestas, más claras (les da el sol)
+    const a = Math.min(1, (t - p.born) * 4) * fadeAll * (ci >= 7 ? .9 : 1); if (a < .02) continue;
+    const s = L.s * (1 + Math.max(0, t - 18) * .05); // al final se hinchan y se deshacen
+    vctx.globalAlpha = a; vctx.drawImage(puffSprites[Math.min(9, ci)], L.px - s / 2, L.py - s / 2, s, s);
+  }
+  vctx.globalAlpha = 1;
+  // El resplandor bajo el sombrero y la columna de fuego, mientras está caliente
+  const hot = Math.max(0, 1 - t / 8);
+  if (hot > 0) {
+    vctx.globalCompositeOperation = 'lighter';
+    let g = vctx.createRadialGradient(cx, capY + Rc * .3, 0, cx, capY + Rc * .3, Rc * 1.3); g.addColorStop(0, `rgba(255,150,50,${.55 * hot})`); g.addColorStop(1, 'rgba(255,90,20,0)');
+    vctx.fillStyle = g; vctx.beginPath(); vctx.ellipse(cx, capY + Rc * .3, Rc * 1.3, Rc * .6, 0, 0, Math.PI * 2); vctx.fill();
+    g = vctx.createLinearGradient(0, y, 0, capY); g.addColorStop(0, `rgba(255,200,90,${.6 * hot})`); g.addColorStop(1, `rgba(255,120,40,${.25 * hot})`);
+    vctx.fillStyle = g; vctx.fillRect(x - 7 * SC + wind * .5, capY + Rc * .3, 14 * SC, y - capY - Rc * .3);
+    vctx.globalCompositeOperation = 'source-over';
+  }
+  // La bola de fuego del principio, a ras de suelo, que se levanta y se convierte en el sombrero
+  if (t < 3) { const k = easeOut(t / .5), R = (14 + 60 * k) * SC * (1 - t / 6), a = Math.max(0, 1 - t / 3), by = y - R * .7 - (y - capY) * Math.min(1, t / 3) * .5;
+    const fb = vctx.createRadialGradient(x, by, 0, x, by, R); fb.addColorStop(0, `rgba(255,255,255,${a})`); fb.addColorStop(.45, `rgba(255,240,170,${a})`); fb.addColorStop(.8, `rgba(255,140,40,${a * .8})`); fb.addColorStop(1, 'rgba(255,80,20,0)');
+    vctx.fillStyle = fb; vctx.beginPath(); vctx.arc(x, by, R, 0, Math.PI * 2); vctx.fill(); }
+}
+// El destello que ciega la pantalla y, después, el cielo teñido de naranja unos segundos (en tiempo real)
 function drawNukeFlash(){
-  if (nukeFlash <= 0) return;
-  const k = (performance.now() - nukeFlashT) / 1000; nukeFlash = k < .15 ? 1 : Math.max(0, 1 - (k - .15) / 1.6);
-  if (nukeFlash <= 0) return;
+  if (!nukeFlashT) return;
+  const k = (performance.now() - nukeFlashT) / 1000; if (k > 7) return;
   const m = vctx.getTransform(); vctx.setTransform(1, 0, 0, 1, 0, 0);
-  vctx.fillStyle = `rgba(255,252,235,${nukeFlash * .95})`; vctx.fillRect(0, 0, view.width, view.height);
+  const white = k < .2 ? 1 : Math.max(0, 1 - (k - .2) / 1.8), orange = k < .4 ? 0 : Math.max(0, .32 * (1 - (k - .4) / 6.6));
+  if (orange > 0) { vctx.fillStyle = `rgba(255,120,40,${orange})`; vctx.fillRect(0, 0, view.width, view.height); }
+  if (white > 0) { vctx.fillStyle = `rgba(255,252,235,${white * .97})`; vctx.fillRect(0, 0, view.width, view.height); }
   vctx.setTransform(m);
+  if (k < 4) shake = Math.max(shake || 0, 14 * (1 - k / 4)); // (la tierra tiembla un buen rato)
 }
 { const base = drawMeteors; drawMeteors = function(t){ base.apply(this, arguments); drawNukes(); }; }
 // Misil con cabeza nuclear: banda amarilla y negra
