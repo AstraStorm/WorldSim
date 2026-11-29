@@ -63,6 +63,7 @@ SYSTEMS.push(dt => {
       ((world.mUsed ||= {})[g.id + '>' + nationOf(tgt).id] = yearT); missileBreach(g);
       const miss = Math.random() > M.acc ? 6 + Math.random() * 10 : Math.random() * 2, a = Math.random() * Math.PI * 2;
       s.load = { k, g:g.id, to:tgt.id, tx:(tgt.fx + Math.cos(a) * miss) * T, ty:(tgt.fy + Math.sin(a) * miss) * T };
+      if (typeof nukeArm === 'function') nukeArm(g, s.load, tgt); // (¿cabeza nuclear? nuclear.js)
     }
   }
 });

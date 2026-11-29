@@ -1,8 +1,12 @@
 {
  "juego": "World Sim",
- "version": "202611290147",
- "fecha": "2026-11-29 01:47",
+ "version": "202611290202",
+ "fecha": "2026-11-29 02:02",
  "novedades": [
+  {
+   "fecha": "2026-11-29",
+   "texto": "Guerra provocada por el jugador, cohetes y misiles que de verdad se construyen, antenas sin amontonar y coches en diagonal"
+  },
   {
    "fecha": "2026-11-29",
    "texto": "Flechas de la gente en su propia función (dentro de draw, demasiado grande, el motor no la optimizaba): con 3.200 vecinos, ~20-22 fps de día y 23-28 de noche"
@@ -46,14 +50,10 @@
   {
    "fecha": "2026-11-28",
    "texto": "Las ciudades necesitan ocio: pasear ya no basta en una ciudad, plazas de ocio según taberna, teatro o cine, coliseo, casino, deporte y esquí; sin ocio la gente se aburre, la ciudad atrae menos y construye antes sitios de ocio. Estaciones de esquí en montañas nevadas: refugio, telesilla con torres y sillas, pista con esquiadores; abren con la nieve y dan ocio y dinero"
-  },
-  {
-   "fecha": "2026-11-28",
-   "texto": "La gente habla de lo que acaba de pasar cerca: un meteorito, el volcán, un terremoto, un incendio, la guerra, una boda, los Juegos... y los vecinos contestan a juego; con algo grave al lado, nada de frases alegres"
   }
  ],
  "archivos": {
-  "index.html": "d072a86d72c907998765ac532b193b6378b01f76",
+  "index.html": "04f080b65bcbc113dc966c7605ed757d901cbdf2",
   "css/estilo.css": "eb2c6a0c3b417250272a46180e1767d087996425",
   "js/agencia.js": "dd15e5ae8fa08af254622aba102dafae859910b9",
   "js/aldeanos.js": "894bdde149d203050654ab050111100f63314609",
@@ -61,7 +61,7 @@
   "js/anexiones.js": "3964c6742aaa12b345eda176610995890da0903f",
   "js/arbolciencia.js": "6adbc98342ac7094fd87acfd46ddd5176d4e1afd",
   "js/armas.js": "344fd9b75d56a80d749751772348897c10d784d6",
-  "js/arte.js": "ff898d393c9853c51e93b3ece7c11cc190f55993",
+  "js/arte.js": "daa0941095e5ab6212ab323e0ca5c882af45103f",
   "js/arte_mapa.js": "a16152d95bae935112098770f82d4862bc7e21fc",
   "js/automatizacion.js": "b0c9d760d1de77a37eebb4c7b97d47130dbd35b5",
   "js/aviacion.js": "bbe883ee7008d19dbb62f194c847c596993c830f",
@@ -138,11 +138,12 @@
   "js/medios.js": "72167264b1be389fee5015abaf7ad635b502f051",
   "js/migracion.js": "a939f3116271ae9308d156ad18f3ff6f5dd8ab93",
   "js/minas.js": "4f093817fbd8df8654fd4d2c9507600191bcd312",
-  "js/misiles.js": "8958764d6b3fc3ddde9e1a68f64aba23645b1410",
+  "js/misiles.js": "1a4e731a35f29ec2d06570bf557104d278ba2727",
   "js/mitines.js": "cf5fb8338be6f1c32a3340060ab39d995a13759b",
   "js/monedas.js": "140cee68524bf3ac2eb75ac948e10c1c1b93dd6e",
   "js/mundo.js": "797f791965816cb886a4c4410fa5773e6f760c8c",
   "js/noticias.js": "11ffc23894887afe32946f29c6721dfd2183720d",
+  "js/nuclear.js": "5ac2013e19c8aa2a6c9fa23219edd2b2919dd51c",
   "js/nucleo.js": "7392638ef1e54ca7fc795f989207f7295999e4b7",
   "js/ocio.js": "ac5655ffdb530c8f6abe0d92473cb4c016a76fe8",
   "js/okupas.js": "8bf7e443dddd18ca6dca6ccfbe64b9cbb772f040",
@@ -179,7 +180,7 @@
   "js/vegetacion.js": "b0a9b3c158ce635d8b1b2bc9ca2e75efe160c031",
   "js/vida.js": "2fca663a0d538b7d713ddf84ee9c89d69dcf6b66",
   "js/visitas.js": "5ae62a73b96064c44cf473c03ed02d831401bd82",
-  "js/vista.js": "7223ea9028ce7fa4b29fa86fee191bfe93b584d6",
+  "js/vista.js": "477e22c8ae9b3bda1fbb3168efcffce15c36c457",
   "js/vivienda.js": "83d611be9f90f685c083ac0a2f030042d6e6d479",
   "js/volcanes.js": "4067032845043fb48c13e4327ab45aab136a6563",
   "arte/atlas.png": "8d492d4c36ec7c002061e870c651027050137613",

@@ -147,6 +147,7 @@ Sin dependencias ni compilación: cada archivo es un script normal y se cargan e
 | `js/ui.js` | Pestañas del panel y de la barra de abajo, y el resumen del mundo |
 | `js/interfaz.js` | Herramientas del jugador, entrada, panel, pantalla de carga y oleaje |
 | `js/rendimiento.js` | Ajustes para mundos enormes (miles de vecinos): se carga el último y envuelve a los demás (p. ej., recuerda los solares que no existen para no buscarlos otra vez en cada momento) |
+| `js/nuclear.js` | La era nuclear: yacimientos de uranio (se ven al descubrir la radiactividad), minas de uranio, la fisión nuclear y los misiles con cabeza nuclear (solo en guerras desesperadas o como respuesta), la bomba atómica del modo dios (☢ en «Desatar»): destello, bola de fuego, onda expansiva, hongo que sube y se lo lleva el viento, y zona radiactiva que enferma y mata durante días |
 
 Todos comparten el mismo ámbito global, así que el orden importa: lo que un archivo ejecuta al cargarse solo puede usar lo que esté en archivos anteriores (las funciones se pueden llamar desde cualquier sitio una vez cargado todo).
 

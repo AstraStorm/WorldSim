@@ -251,6 +251,7 @@ function draw(t){
   drawPlateArrows();
   drawQuakeLabels();
   if (flash > 0) { vctx.fillStyle = `rgba(230,238,255,${flash})`; vctx.fillRect(0, 0, cw, ch); } // relámpago
+  if (typeof drawNukeFlash === 'function') drawNukeFlash(); // el destello de la bomba atómica (nuclear.js)
 }
 // Ciclo de cada volcán: dormido → activo (humea) → a veces erupción → activo → dormido…
 let lastNotice = -1e9, noticeTarget = null, noticeTimer = 0;
