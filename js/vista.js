@@ -53,6 +53,34 @@ function arrowSprite(A){ let s = arrowSpr.get(A.key); if (s) return s;
 const arrowLayer = {};
 const FAR_REFRESH = 450; // ms entre repintados de la capa de lejos (si la cámara no se mueve)
 const farLayer = { cv:document.createElement('canvas'), x:null, bk:document.createElement('canvas'), bx:null, k:'', t:0, n:0, ph:0, dirty:false }; farLayer.x = farLayer.cv.getContext('2d'); farLayer.bx = farLayer.bk.getContext('2d');
+function drawArrows(t){
+  // Flecha sobre cada aldeano para encontrarlo a cualquier zoom, del color de su nación (con borde dorado si la cámara lo sigue)
+  const natCol = new Map(), colOf = v => { let c = natCol.get(v.vid); if (!c) { const g = villageById(v.vid); c = g ? villageColor(nationOf(g)) : [255, 255, 255]; natCol.set(v.vid, c); } return c; };
+  // (agrupadas por color: un solo trazado para todas las flechas de cada nación, en vez de cientos)
+  const pixA = pixFast(), reuseA = pixA && pixReuse(arrowLayer), PA = pixA && !reuseA ? pixLayer(arrowLayer) : null, arrowsBy = new Map(), arrowOfVid = new Map(), arrowCell = new Set(), crowd = villagers.length > 600, nowA = performance.now(), cell = zoom < WAVE_ZOOM && villagers.length > 1500 ? 8 : 6; // (con miles de vecinos, una flecha por color y por hueco de 6 px: se pisaban unas a otras igual)
+  if (reuseA) pixBlit(arrowLayer.cv);
+  for (const v of reuseA ? (follow ? [follow] : []) : villagers) { // (reutilizando, solo la del que se sigue)
+    if (v.appear < .25 || v.dead || v.away || (v.sleep && v.home != null) || (zoom >= 4 && v !== follow) || (zoom >= 2 && v !== follow && v.task && v.task.k === 'asalto')) continue;
+    let vx = v.x, vy = v.y; if (v._ln > 0) { const f = (nowA - v._lt) / v._ln; if (f >= 0 && f < 1) { vx = v._lx + (v.x - v._lx) * f; vy = v._ly + (v.y - v._ly) * f; } } // (deslizado entre turnos: sociedad.js)
+    const sx = offX + vx * zoom, sy = offY + (vy - 8) * zoom - 4 - (reduceMotion ? 0 : Math.abs(Math.sin(t / 300)) * 3);
+    if (sx < -10 || sy < -10 || sx > cw + 10 || sy > ch + 10) continue;
+    if (v === follow) { const c = colOf(v); vctx.fillStyle = '#e9b949'; vctx.beginPath(); vctx.moveTo(sx - 6.5, sy - 8.5); vctx.lineTo(sx + 6.5, sy - 8.5); vctx.lineTo(sx, sy + 1.5); vctx.fill();
+      vctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; vctx.beginPath(); vctx.moveTo(sx - 4.5, sy - 7); vctx.lineTo(sx + 4.5, sy - 7); vctx.lineTo(sx, sy - 1); vctx.fill(); continue; }
+    let A = arrowOfVid.get(v.vid); if (!A) { const c = colOf(v), key = c.join(','); A = arrowsBy.get(key); if (!A) arrowsBy.set(key, A = { out:new Path2D(), inn:new Path2D(), hi:new Path2D(), c, key, n:arrowsBy.size }); arrowOfVid.set(v.vid, A); } // (el grupo de color, por pueblo: sin crear textos por persona)
+    if (crowd) { const ck = (A.n * 4096 + Math.floor(sy / cell) + 64) * 4096 + Math.floor(sx / cell) + 64; if (arrowCell.has(ck)) continue; arrowCell.add(ck); }
+    if (pixA) { // (en píxeles: solo se pisan los que tapa la flecha)
+      const S = arrowSprite(A), x0 = Math.round(sx - 7.5), y0 = Math.round(sy - 9.5), B = PA.buf, w = PA.w; if (x0 < 0 || y0 < 0 || x0 + S.w > w || y0 + S.h > PA.h) continue;
+      for (let yy = 0, k = 0; yy < S.h; yy++) { let o = (y0 + yy) * w + x0; for (let xx = 0; xx < S.w; xx++, k++, o++) { const p = S.d[k]; if (p >>> 24) B[o] = p; } }
+      continue; }
+    A.out.moveTo(sx - 6.5, sy - 8.5); A.out.lineTo(sx + 6.5, sy - 8.5); A.out.lineTo(sx, sy + 1.5); A.out.closePath();
+    A.inn.moveTo(sx - 4.5, sy - 7); A.inn.lineTo(sx + 4.5, sy - 7); A.inn.lineTo(sx, sy - 1); A.inn.closePath();
+    A.hi.rect(sx - 3.5, sy - 7, 7, 1.2);
+  }
+  if (pixA && !reuseA) pixFlush(PA);
+  vctx.fillStyle = 'rgba(0,0,0,.8)'; for (const A of arrowsBy.values()) vctx.fill(A.out);
+  for (const A of arrowsBy.values()) { vctx.fillStyle = `rgb(${A.c[0]},${A.c[1]},${A.c[2]})`; vctx.fill(A.inn); }
+  vctx.fillStyle = 'rgba(255,255,255,.55)'; for (const A of arrowsBy.values()) vctx.fill(A.hi);
+}
 function draw(t){
   if (!world || !cw || busy) return;
   liveQ = [];
@@ -213,32 +241,7 @@ function draw(t){
       vctx.beginPath(); vctx.moveTo(sx, sy - 3.5); vctx.lineTo(sx + 3.5, sy); vctx.lineTo(sx, sy + 3.5); vctx.lineTo(sx - 3.5, sy); vctx.fill();
     }
   }
-  // Flecha sobre cada aldeano para encontrarlo a cualquier zoom, del color de su nación (con borde dorado si la cámara lo sigue)
-  const natCol = new Map(), colOf = v => { let c = natCol.get(v.vid); if (!c) { const g = villageById(v.vid); c = g ? villageColor(nationOf(g)) : [255, 255, 255]; natCol.set(v.vid, c); } return c; };
-  // (agrupadas por color: un solo trazado para todas las flechas de cada nación, en vez de cientos)
-  const pixA = pixFast(), reuseA = pixA && pixReuse(arrowLayer), PA = pixA && !reuseA ? pixLayer(arrowLayer) : null, arrowsBy = new Map(), arrowOfVid = new Map(), arrowCell = new Set(), crowd = villagers.length > 600, nowA = performance.now(), cell = zoom < WAVE_ZOOM && villagers.length > 1500 ? 8 : 6; // (con miles de vecinos, una flecha por color y por hueco de 6 px: se pisaban unas a otras igual)
-  if (reuseA) pixBlit(arrowLayer.cv);
-  for (const v of reuseA ? (follow ? [follow] : []) : villagers) { // (reutilizando, solo la del que se sigue)
-    if (v.appear < .25 || v.dead || v.away || (v.sleep && v.home != null) || (zoom >= 4 && v !== follow) || (zoom >= 2 && v !== follow && v.task && v.task.k === 'asalto')) continue;
-    let vx = v.x, vy = v.y; if (v._ln > 0) { const f = (nowA - v._lt) / v._ln; if (f >= 0 && f < 1) { vx = v._lx + (v.x - v._lx) * f; vy = v._ly + (v.y - v._ly) * f; } } // (deslizado entre turnos: sociedad.js)
-    const sx = offX + vx * zoom, sy = offY + (vy - 8) * zoom - 4 - (reduceMotion ? 0 : Math.abs(Math.sin(t / 300)) * 3);
-    if (sx < -10 || sy < -10 || sx > cw + 10 || sy > ch + 10) continue;
-    if (v === follow) { const c = colOf(v); vctx.fillStyle = '#e9b949'; vctx.beginPath(); vctx.moveTo(sx - 6.5, sy - 8.5); vctx.lineTo(sx + 6.5, sy - 8.5); vctx.lineTo(sx, sy + 1.5); vctx.fill();
-      vctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; vctx.beginPath(); vctx.moveTo(sx - 4.5, sy - 7); vctx.lineTo(sx + 4.5, sy - 7); vctx.lineTo(sx, sy - 1); vctx.fill(); continue; }
-    let A = arrowOfVid.get(v.vid); if (!A) { const c = colOf(v), key = c.join(','); A = arrowsBy.get(key); if (!A) arrowsBy.set(key, A = { out:new Path2D(), inn:new Path2D(), hi:new Path2D(), c, key, n:arrowsBy.size }); arrowOfVid.set(v.vid, A); } // (el grupo de color, por pueblo: sin crear textos por persona)
-    if (crowd) { const ck = (A.n * 4096 + Math.floor(sy / cell) + 64) * 4096 + Math.floor(sx / cell) + 64; if (arrowCell.has(ck)) continue; arrowCell.add(ck); }
-    if (pixA) { // (en píxeles: solo se pisan los que tapa la flecha)
-      const S = arrowSprite(A), x0 = Math.round(sx - 7.5), y0 = Math.round(sy - 9.5), B = PA.buf, w = PA.w; if (x0 < 0 || y0 < 0 || x0 + S.w > w || y0 + S.h > PA.h) continue;
-      for (let yy = 0, k = 0; yy < S.h; yy++) { let o = (y0 + yy) * w + x0; for (let xx = 0; xx < S.w; xx++, k++, o++) { const p = S.d[k]; if (p >>> 24) B[o] = p; } }
-      continue; }
-    A.out.moveTo(sx - 6.5, sy - 8.5); A.out.lineTo(sx + 6.5, sy - 8.5); A.out.lineTo(sx, sy + 1.5); A.out.closePath();
-    A.inn.moveTo(sx - 4.5, sy - 7); A.inn.lineTo(sx + 4.5, sy - 7); A.inn.lineTo(sx, sy - 1); A.inn.closePath();
-    A.hi.rect(sx - 3.5, sy - 7, 7, 1.2);
-  }
-  if (pixA && !reuseA) pixFlush(PA);
-  vctx.fillStyle = 'rgba(0,0,0,.8)'; for (const A of arrowsBy.values()) vctx.fill(A.out);
-  for (const A of arrowsBy.values()) { vctx.fillStyle = `rgb(${A.c[0]},${A.c[1]},${A.c[2]})`; vctx.fill(A.inn); }
-  vctx.fillStyle = 'rgba(255,255,255,.55)'; for (const A of arrowsBy.values()) vctx.fill(A.hi);
+  drawArrows(t); // flechas sobre la gente (en su propia función: el motor la optimiza mejor que dentro de draw)
   if (mouse && params.tool !== 'move') {
     const r = brushRadius() + .5;
     vctx.strokeStyle = 'rgba(255,255,255,.85)'; vctx.lineWidth = 1.5;

@@ -1,8 +1,12 @@
 {
  "juego": "World Sim",
- "version": "202611290051",
- "fecha": "2026-11-29 00:51",
+ "version": "202611290101",
+ "fecha": "2026-11-29 01:01",
  "novedades": [
+  {
+   "fecha": "2026-11-29",
+   "texto": "Capa de fondo de lejos con doble lienzo: se rehace en dos fotogramas (suelo y luego edificios) sin dar tirones; castillos y hogueras de lejos, dentro de la capa"
+  },
   {
    "fecha": "2026-11-29",
    "texto": "Mundos enormes: decidir fuera de horario sin recalcularlo todo, puntitos y flechas reutilizados entre fotogramas, empedrar sin recorrer todos los caminos"
@@ -46,14 +50,10 @@
   {
    "fecha": "2026-11-28",
    "texto": "Volcanes más realistas: pasan días dormidos (la caldera, años) y avisan antes con temblores y humo (a veces falsa alarma); el cono es explosivo con nubes ardientes que bajan por la ladera, el escudo suelta ríos de lava largos y la caldera es una supererupción con invierno volcánico; lahares de barro si hay nieve en la cumbre; la ceniza mata poco pero arruina cosechas y tejados y deja la tierra fértil"
-  },
-  {
-   "fecha": "2026-11-28",
-   "texto": "La nube de ceniza tóxica de los volcanes, con el mismo dibujo de píxeles que las nubes del cielo (gris verdoso, con su sombra)"
   }
  ],
  "archivos": {
-  "index.html": "f9a4532ebe53d0364b8fbb68e6853a0002f82548",
+  "index.html": "f3ec60308c44a7847024cce6323122ff895f0a2c",
   "css/estilo.css": "eb2c6a0c3b417250272a46180e1767d087996425",
   "js/agencia.js": "dd15e5ae8fa08af254622aba102dafae859910b9",
   "js/aldeanos.js": "894bdde149d203050654ab050111100f63314609",
@@ -61,7 +61,7 @@
   "js/anexiones.js": "3964c6742aaa12b345eda176610995890da0903f",
   "js/arbolciencia.js": "6adbc98342ac7094fd87acfd46ddd5176d4e1afd",
   "js/armas.js": "344fd9b75d56a80d749751772348897c10d784d6",
-  "js/arte.js": "bd622f3d256fe51a10aa11de8dae8e261670a86f",
+  "js/arte.js": "5e37a79a9ec3ebd53e459dbf26b2b8db0ae8ccc2",
   "js/arte_mapa.js": "a16152d95bae935112098770f82d4862bc7e21fc",
   "js/automatizacion.js": "b0c9d760d1de77a37eebb4c7b97d47130dbd35b5",
   "js/aviacion.js": "53e2c5412bf2c146902812e3eca2f9bd7c8090b3",
@@ -179,7 +179,7 @@
   "js/vegetacion.js": "b0a9b3c158ce635d8b1b2bc9ca2e75efe160c031",
   "js/vida.js": "2fca663a0d538b7d713ddf84ee9c89d69dcf6b66",
   "js/visitas.js": "5ae62a73b96064c44cf473c03ed02d831401bd82",
-  "js/vista.js": "85e89a19408c034bdef7d8e69c35422011a6ddb5",
+  "js/vista.js": "7223ea9028ce7fa4b29fa86fee191bfe93b584d6",
   "js/vivienda.js": "83d611be9f90f685c083ac0a2f030042d6e6d479",
   "js/volcanes.js": "4067032845043fb48c13e4327ab45aab136a6563",
   "arte/atlas.png": "8d492d4c36ec7c002061e870c651027050137613",
