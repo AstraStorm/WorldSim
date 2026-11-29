@@ -1,8 +1,12 @@
 {
  "juego": "World Sim",
- "version": "202611290101",
- "fecha": "2026-11-29 01:01",
+ "version": "202611290147",
+ "fecha": "2026-11-29 01:47",
  "novedades": [
+  {
+   "fecha": "2026-11-29",
+   "texto": "Flechas de la gente en su propia función (dentro de draw, demasiado grande, el motor no la optimizaba): con 3.200 vecinos, ~20-22 fps de día y 23-28 de noche"
+  },
   {
    "fecha": "2026-11-29",
    "texto": "Capa de fondo de lejos con doble lienzo: se rehace en dos fotogramas (suelo y luego edificios) sin dar tirones; castillos y hogueras de lejos, dentro de la capa"
@@ -46,14 +50,10 @@
   {
    "fecha": "2026-11-28",
    "texto": "La gente habla de lo que acaba de pasar cerca: un meteorito, el volcán, un terremoto, un incendio, la guerra, una boda, los Juegos... y los vecinos contestan a juego; con algo grave al lado, nada de frases alegres"
-  },
-  {
-   "fecha": "2026-11-28",
-   "texto": "Volcanes más realistas: pasan días dormidos (la caldera, años) y avisan antes con temblores y humo (a veces falsa alarma); el cono es explosivo con nubes ardientes que bajan por la ladera, el escudo suelta ríos de lava largos y la caldera es una supererupción con invierno volcánico; lahares de barro si hay nieve en la cumbre; la ceniza mata poco pero arruina cosechas y tejados y deja la tierra fértil"
   }
  ],
  "archivos": {
-  "index.html": "f3ec60308c44a7847024cce6323122ff895f0a2c",
+  "index.html": "d072a86d72c907998765ac532b193b6378b01f76",
   "css/estilo.css": "eb2c6a0c3b417250272a46180e1767d087996425",
   "js/agencia.js": "dd15e5ae8fa08af254622aba102dafae859910b9",
   "js/aldeanos.js": "894bdde149d203050654ab050111100f63314609",
@@ -61,10 +61,10 @@
   "js/anexiones.js": "3964c6742aaa12b345eda176610995890da0903f",
   "js/arbolciencia.js": "6adbc98342ac7094fd87acfd46ddd5176d4e1afd",
   "js/armas.js": "344fd9b75d56a80d749751772348897c10d784d6",
-  "js/arte.js": "5e37a79a9ec3ebd53e459dbf26b2b8db0ae8ccc2",
+  "js/arte.js": "ff898d393c9853c51e93b3ece7c11cc190f55993",
   "js/arte_mapa.js": "a16152d95bae935112098770f82d4862bc7e21fc",
   "js/automatizacion.js": "b0c9d760d1de77a37eebb4c7b97d47130dbd35b5",
-  "js/aviacion.js": "53e2c5412bf2c146902812e3eca2f9bd7c8090b3",
+  "js/aviacion.js": "bbe883ee7008d19dbb62f194c847c596993c830f",
   "js/bandidos.js": "13227e6c7d68ef551f67d08331bb4e804998a469",
   "js/barrios.js": "5ec85f3b28caa5bfa3fd2a25b4158f71c7a9d8d2",
   "js/bolsa.js": "14df151d89d391fdbb2237d52cc727e95c54d486",
@@ -81,7 +81,7 @@
   "js/civilizacion.js": "e332b86abe8fc8531d3a40fce2bd2297a04c3b95",
   "js/clases.js": "3417b049a01982957bff5173262a99dcfc18a5de",
   "js/clima.js": "0b221f08a31e17fe18c53f5df0e8fb233a41a5aa",
-  "js/coches.js": "128505ee80d0dce1f9f4acd763e52bbb7ba4f927",
+  "js/coches.js": "d86cd8c3afdfe6bcbc818d9b641ee9e313839c05",
   "js/colonias.js": "55190d6d9bccef656b14171475d5f81da652f2f0",
   "js/comercio.js": "574baaa7b297a05d7395d02761380bdef968e929",
   "js/consejo.js": "5bb48a7573874044584f745768bd357ac4a79d9e",
@@ -101,12 +101,12 @@
   "js/documentos.js": "5b297799cde31f243fdb78a3be57c1209f89b14d",
   "js/economia.js": "1ccf053a9874649878cfdde439c11e77226f3ca0",
   "js/edificios.js": "1ea0cb6da1b96e0591f5b2a95b73e208c28ea1da",
-  "js/electricidad.js": "78b1e3907e6ed6e4267777c86c1b84f6f22571b5",
-  "js/electronica.js": "d16687a33090b324490ea4369a67d994e495f161",
+  "js/electricidad.js": "b86a127e69eced2f73beda00db47250e072fb94b",
+  "js/electronica.js": "64b609c47daf3a023c8fc292654969ad281ac977",
   "js/empresas.js": "672b331ab53cb3002a50b3795c91002e13d1af12",
   "js/encuestas.js": "6d57dc9138e29d6b879e123d70e6e820163928be",
   "js/eras.js": "e2be11a8915d598abb6b7fa53073e0e8b13d3f84",
-  "js/espacio.js": "b7aeef7048e0202ae0b3cab330a1ca7d1c6d1410",
+  "js/espacio.js": "f00571eabf6032290cc6d48ef9d5730303d81bf5",
   "js/espionaje.js": "8304dc421e981557e2bbd63f96664962a5920a3c",
   "js/esqui.js": "3f83586fd4660275e66b3fa97b4e50135bbb3ac9",
   "js/estaciones.js": "a96b13894423698dcb4e5c41619b1c74367e5fff",
@@ -119,7 +119,7 @@
   "js/globos.js": "955b67ce3b9dd8c36b7ee965f9f05f4fb8bd9d39",
   "js/gobierno.js": "130a9d772f6a1514603fa470a9b9da5d19204804",
   "js/grafica.js": "d548461632882f80f4077d9e5754c70c5319331e",
-  "js/guerra.js": "2aab88f346ccb8117f2fd463cb66b8189034b083",
+  "js/guerra.js": "d85afbef5cf1901eb799a8d23c48db2cd3385c91",
   "js/humanos.js": "b2b6761174ad294934304dc880ae73bd4a82aa6a",
   "js/idiomas.js": "85edadf0b972c7c608b6e640d876a7d980677c94",
   "js/impuestos.js": "30a39fbfba11c9245a09cf6e54504337272a2fb6",
@@ -138,7 +138,7 @@
   "js/medios.js": "72167264b1be389fee5015abaf7ad635b502f051",
   "js/migracion.js": "a939f3116271ae9308d156ad18f3ff6f5dd8ab93",
   "js/minas.js": "4f093817fbd8df8654fd4d2c9507600191bcd312",
-  "js/misiles.js": "8652cc9a316218e406f2c3bf9bf38726c5c334c7",
+  "js/misiles.js": "8958764d6b3fc3ddde9e1a68f64aba23645b1410",
   "js/mitines.js": "cf5fb8338be6f1c32a3340060ab39d995a13759b",
   "js/monedas.js": "140cee68524bf3ac2eb75ac948e10c1c1b93dd6e",
   "js/mundo.js": "797f791965816cb886a4c4410fa5773e6f760c8c",
@@ -150,7 +150,7 @@
   "js/parlamento.js": "d9536c13bd9a02da8f30e1922e6ac942842e6462",
   "js/partidas.js": "66da738b851220e8b759634782c068d8112285e7",
   "js/pensamientos.js": "86ba9ab98f1d5f50add8979bb486a64a7bf3a8aa",
-  "js/petroleo.js": "929db5ee8dec798b02a8426c2e4f2d3cc1fef0d1",
+  "js/petroleo.js": "70bae647ada04ed48be709c40be1c9f79c2208fa",
   "js/piratas.js": "24a48264c6aa946e48182e5a0fdc4cd620cc215f",
   "js/pontones.js": "92d44f1cd2a21068339aeed97ac8a564609bbbf9",
   "js/potencias.js": "e538d4b65af312e2da23e6803210bd94954c7228",
@@ -160,7 +160,7 @@
   "js/redes.js": "218c16e9fffa5fde1b9391e6d48d212e81c4d357",
   "js/regimenes.js": "7573d0d69c7a331715b2c4ee302711d39a47490a",
   "js/rendimiento.js": "8ddace2c9bfe5d0c71552472b58990fefaeaf85b",
-  "js/renovables.js": "7f3d36c46afb3bed99dc3e25a0b96d34efd934dd",
+  "js/renovables.js": "ac26f5d514ec4bfdc6e5edd5d6c2cd1ac3a60c55",
   "js/reportar.js": "93fac558b1d4b0711bc6617658b4f350836d9021",
   "js/rescate.js": "d21e0bb80c7639eb13d89dace4a5553c498a6853",
   "js/riqueza.js": "4892a6f4ccbad0af3fb0e56904917b40d364fb12",

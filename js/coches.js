@@ -223,12 +223,16 @@ function trafficTick(dt){
     if (have.length < want && Math.random() < dt * 2) { const v = own.find(u => !have.some(c => c.v === u)); if (!v) continue;
       const R = (typeof townRadius === 'function' ? townRadius(g) : 10) + 6; let s = null;
       for (let k = 0; k < 40 && s == null; k++) { const x = Math.round(g.fx + (Math.random() - .5) * 2 * R), y = Math.round(g.fy + (Math.random() - .5) * 2 * R), i = y * W + x; if (i >= 0 && i < N && roadTile(i)) s = i; }
-      if (s != null) traffic.push({ g:g.id, v, i:s, prev:-1, x:(s % W) * T + 2, y:((s / W) | 0) * T + 3, ang:0, life:30 + Math.random() * 40 }); }
+      if (s != null) traffic.push({ g:g.id, v, i:s, prev:-1, x:(s % W) * T + 2, y:((s / W) | 0) * T + 3, ang:null, life:30 + Math.random() * 40 }); }
   }
   for (const c of traffic) {
     if ((c.life -= dt) <= 0 || c.v.dead || !c.v.car) { c.done = true; continue; }
     const tx = (c.i % W) * T + 2, ty = ((c.i / W) | 0) * T + 3, dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy), sp = (typeof isAsphalt === 'function' && isAsphalt(c.i) ? 26 : 18) * dt;
-    if (d > sp) { c.x += dx / d * sp; c.y += dy / d * sp; c.ang = Math.atan2(dy, dx); continue; }
+    if (d > sp) { c.x += dx / d * sp; c.y += dy / d * sp;
+      // El morro gira poco a poco hacia donde va: en las curvas y en los caminos en escalera se ve de lado, en diagonal o de frente
+      // (antes cambiaba de golpe de casilla en casilla y casi nunca salían las diagonales)
+      const ta = Math.atan2(dy, dx); if (c.ang == null) c.ang = ta; else { const da = ((ta - c.ang) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI; c.ang += da * Math.min(1, dt * 5); }
+      continue; }
     c.x = tx; c.y = ty;
     const opts = []; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const j = c.i + oy * W + ox; if (j !== c.prev && roadTile(j)) opts.push(j); }
     if (!opts.length) { if (c.prev >= 0) { const p = c.prev; c.prev = c.i; c.i = p; } else c.done = true; continue; }
@@ -241,7 +245,7 @@ function drawCars(now){
   const [x0, y0, x1, y1] = visibleRect();
   for (const c of traffic) {
     if (c.x < x0 - 20 || c.x > x1 + 20 || c.y < y0 - 20 || c.y > y1 + 20) continue;
-    const k = (Math.round((c.ang / (Math.PI * 2)) * 8) + 8) % 8, s = carSprite(c.v.car.t, CAR_DIR[k], c.v.car.c); if (!s) continue;
+    const k = ((Math.round(((c.ang || 0) / (Math.PI * 2)) * 8) % 8) + 8) % 8, s = carSprite(c.v.car.t, CAR_DIR[k], c.v.car.c); if (!s) continue;
     vctx.fillStyle = 'rgba(0,0,0,.25)'; vctx.fillRect(Math.round(c.x - s.width / 2 + 1), Math.round(c.y + 1), s.width - 2, 1);
     vctx.drawImage(s, Math.round(c.x - s.ax), Math.round(c.y - s.height + 3));
   }

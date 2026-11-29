@@ -30,7 +30,7 @@ SYSTEMS.push(dt => {
     const R = renewOf(g), want = 2 + Math.floor(popOf(g) / 18);
     if (R.length >= want || (g.iron || 0) < 3 || g.stone < 6 || (g.renewT || 0) > yearT - 8) continue; g.renewT = yearT;
     // En un parque a las afueras (no en mitad del pueblo): los molinos en fila, separados; las placas, juntas en hileras
-    if (g.renewAt == null || !clearable(g.renewAt % W - 1, ((g.renewAt / W) | 0) - 1, g.renewAt % W + 1, ((g.renewAt / W) | 0) + 1) && !R.length) { const s0 = typeof farSite === 'function' ? farSite(g, 16, 8) : null; if (!s0) { g.renewT = yearT + DAY_LEN / 2; continue; } g.renewAt = s0[1] * W + s0[0]; }
+    if (g.renewAt == null || !clearable(g.renewAt % W - 1, ((g.renewAt / W) | 0) - 1, g.renewAt % W + 1, ((g.renewAt / W) | 0) + 1) && !R.length) { const s0 = typeof farSite === 'function' ? farSite(g, 16, 8) : null; if (!s0) { if (!farSitePending) g.renewT = yearT + DAY_LEN / 2; continue; } /* (búsqueda a medias: sigue en la próxima vuelta) */ g.renewAt = s0[1] * W + s0[0]; }
     const k = R.filter(r => r.k === 'wind').length <= R.filter(r => r.k === 'solar').length ? 'wind' : 'solar', ax = g.renewAt % W, ay = (g.renewAt / W) | 0;
     const near = (x, y, r) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) { const o = world.objs[yy * W + xx]; if (o && BLD.has(o.key.split(':')[0]) && !/^(wind|solar|pylon):/.test(o.key)) return true; } return false; };
     let best = null;

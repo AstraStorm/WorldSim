@@ -26,7 +26,7 @@ SYSTEMS.push(dt => {
     if (!knowsSci(g, 'aviacion')) continue;
     if (!hasAirfield(g)) {
       if (popOf(g) < 30 || (g.iron || 0) < 10 || g.wood < 30 || g.stone < 20 || (g.airFail || -1e9) > yearT - DAY_LEN / 3) continue;
-      const s = typeof plantSite === 'function' ? farSite(g, 13, 13) : null; if (!s) { g.airFail = yearT; continue; }
+      const s = typeof plantSite === 'function' ? farSite(g, 13, 13) : null; if (!s) { if (!farSitePending) g.airFail = yearT; continue; } // (si la búsqueda aún no ha acabado, sigue en la próxima vuelta)
       clearRocks(s[0] - 13, s[1] - 13, s[0] + 13, s[1] + 1);
       if (!tileFree(s[0], s[1]) || buildingClash(s[0], s[1], 'aerodromo')) { g.airFail = yearT; continue; }
       const i = s[1] * W + s[0]; for (let yy = s[1] - 13; yy <= s[1]; yy++) for (let xx = s[0] - 13; xx <= s[0] + 13; xx++) farmMap.delete(yy * W + xx);
@@ -59,8 +59,11 @@ function unboard(p, x, y){
   p.crew = [];
 }
 // Un sitio lejos de la ciudad (como la central): reutiliza la búsqueda de la electricidad con otra medida
-function farSite(g, hw, hh){ // (alrededor de la ciudad y, si no cabe, de las demás ciudades de su nación)
-  for (const o of [g, ...liveTowns().filter(q => q !== g && nationOf(q) === nationOf(g))]) { const s0 = farSite1(o, g, hw, hh); if (s0) return s0; }
+// full: la búsqueda entera de una vez (para preguntar «¿cabe?»); si no, a trozos y farSitePending dice si aún no ha acabado
+let farSitePending = false;
+function farSite(g, hw, hh, full){ // (alrededor de la ciudad y, si no cabe, de las demás ciudades de su nación)
+  farSitePending = false;
+  for (const o of [g, ...liveTowns().filter(q => q !== g && nationOf(q) === nationOf(g))]) { const s0 = farSite1(o, g, hw, hh, full); if (s0) return s0; if (farSitePending) return null; }
   return null;
 }
 // Como clearable, pero las piedras sueltas también se pueden quitar (para lo grande: aeródromo, lanzadera, silos...)
@@ -86,20 +89,20 @@ const wallNear = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y <= Math.m
 const pathCount = (x0, y0, x1, y1) => { let n = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (pathMap.has(y * W + x)) n++; return n; }; // (un camino corto que cruce el sitio, se puede tapar)
 // (la búsqueda es larga: se hace a trozos de pocos ms, siguiendo por donde se quedó, y si no hay sitio no se vuelve
 // a buscar en un día; antes, cada búsqueda sin éxito paraba el juego cientos de ms)
-const farSiteS = new Map(); let farSiteW = null; const FAR_SITE_MS = 6;
-function farSite1(c, g, hw, hh){
+const farSiteS = new Map(); let farSiteW = null; const FAR_SITE_MS = 10;
+function farSite1(c, g, hw, hh, full){
   if (farSiteW !== world) { farSiteS.clear(); farSiteW = world; }
-  const key = c.id + '|' + g.id + '|' + hw + '|' + hh, st = farSiteS.get(key) || { r:16, fail:-1 };
+  const key = c.id + '|' + g.id + '|' + hw + '|' + hh, st = full ? { r:16, fail:-1 } : farSiteS.get(key) || { r:16, fail:-1 };
   if (st.fail > yearT) return null;
   const towns = liveTowns().filter(q => q !== g), cx = Math.round(c.fx), cy = Math.round(c.fy), t0 = performance.now();
-  for (let r = st.r; r <= 150; r += 3) { if (r > st.r && performance.now() - t0 > FAR_SITE_MS) { st.r = r; farSiteS.set(key, st); return null; } const nk = Math.max(48, Math.round(r * 2)); for (let k = 0; k < nk; k++) { // (más puntos cuanto más lejos: que no se escape ningún hueco)
+  for (let r = st.r; r <= 150; r += 3) { if (!full && r > st.r && performance.now() - t0 > FAR_SITE_MS) { st.r = r; farSiteS.set(key, st); farSitePending = true; return null; } const nk = Math.max(48, Math.round(r * 2)); for (let k = 0; k < nk; k++) { // (más puntos cuanto más lejos: que no se escape ningún hueco)
     const a2 = k / nk * Math.PI * 2, x = Math.round(cx + Math.cos(a2) * r), y = Math.round(cy + Math.sin(a2) * r * .85);
     if (x < hw + 4 || y < hh + 4 || x >= W - hw - 4 || y >= H - 4 || towns.some(o => nationOf(o) !== nationOf(g) && Math.hypot(o.fx - x, o.fy - y) < 25)) continue;
     if (bigClash(x, y, hw, hh) || !clearableRocks(x - hw, y - hh, x + hw, y + 1) || nearBuildings(x - hw - 2, y - hh - 2, x + hw + 2, y + 3) || plotIn(x - hw - 3, y - hh - 3, x + hw + 3, y + 4) || wallNear(x - hw - 2, y - hh - 2, x + hw + 2, y + 3) || pathCount(x - hw, y - hh, x + hw, y) > 10 || plazaIn(x - hw, y - hh, x + hw, y) || penOverlap(null, x - hw, y - hh, x + hw, y + 1) || buildingClash(x, y, 'aerodromo')) continue;
-    farSiteS.delete(key); return [x, y];
+    if (!full) farSiteS.delete(key); return [x, y];
   }
   }
-  farSiteS.set(key, { r:16, fail:yearT + DAY_LEN }); return null;
+  if (!full) farSiteS.set(key, { r:16, fail:yearT + DAY_LEN }); return null;
 }
 function planeMission(g){
   const foes = liveTowns().filter(o => o !== g && atWar(g, o) && Math.hypot(o.fx - g.fx, o.fy - g.fy) < 300);

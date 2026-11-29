@@ -25,7 +25,13 @@ OBJ['tele:antena'] = ['Antena de telefonía', 'house', 0]; OBJ['tele:parabolica'
 Object.assign(BLD_DESC, { tele:'Telecomunicaciones: la antena da cobertura a los móviles de alrededor; la parabólica une la ciudad con el resto del mundo' });
 Object.assign(BLD_TYPE, { tele:'Comunicaciones' });
 const teleOf = g => (g.tele ||= []).filter(t => world.objs[t.i]);
-const TELE_R = 26; // (las antenas, en las afueras, cubren desde allí todo su lado del pueblo)
+const TELE_R = 26, TELE_GAP = 14; // (y entre dos antenas del mismo pueblo, al menos 14 casillas)
+// Partidas de antes: las antenas amontonadas (a menos de 8 casillas de otra del pueblo) se desmontan
+function teleTidy(g){
+  const L = teleOf(g); const keep = [];
+  for (const t of L) { if (t.k === 'antena' && keep.some(o => o.k === 'antena' && Math.hypot(o.i % W - t.i % W, ((o.i / W) | 0) - ((t.i / W) | 0)) < 8)) { delete world.objs[t.i]; composeRegion(t.i % W - 4, ((t.i / W) | 0) - 8, t.i % W + 4, ((t.i / W) | 0) + 2); continue; } keep.push(t); }
+  if (keep.length !== L.length) g.tele = keep;
+} // (las antenas, en las afueras, cubren desde allí todo su lado del pueblo)
 // Conectividad: fracción de casas con cobertura (y con parabólica para internet)
 function connOf(g){
   const T0 = teleOf(g).filter(t => t.k === 'antena'); if (!T0.length) return 0;
@@ -38,15 +44,22 @@ SYSTEMS.push(dt => {
   if (!world || (teleT -= dt) > 0) return; teleT = 4;
   for (const g of liveTowns()) {
     const n = nationOf(g), on = typeof powered === 'function' && powered(g).on, at = { x:g.fx * T, y:g.fy * T };
+    if (g.tele && g.tele.length > 1) teleTidy(g);
     // Antenas: hasta cubrir todas las casas (y una parabólica)
     if (knowsSci(g, 'telecomunicaciones') && on && (g.iron || 0) >= 3 && g.stone >= 4 && (g.teleT || 0) < yearT - 10) {
-      g.teleT = yearT; const need = !hasDish(g) ? 'parabolica' : connOf(g) < .95 ? 'antena' : null;
+      g.teleT = yearT;
+      const ants0 = teleOf(g).filter(t => t.k === 'antena'), need = !hasDish(g) ? 'parabolica' : connOf(g) < .95 && ants0.length < 2 + Math.ceil(housesOf(g).length / 10) ? 'antena' : null; // (con tope: unas pocas cubren el pueblo)
       if (need) {
         const ants = teleOf(g).filter(t => t.k === 'antena'), uncovered = housesOf(g).filter(h => !ants.some(t => Math.hypot(t.i % W - h % W, ((t.i / W) | 0) - ((h / W) | 0)) <= TELE_R));
         // en las afueras, del lado de las casas sin cobertura (nunca en mitad del pueblo)
         const tgt = need === 'antena' && uncovered.length ? uncovered[Math.floor(Math.random() * uncovered.length)] : null, reach = housesOf(g).reduce((m, h) => Math.max(m, Math.hypot(h % W - g.fx, ((h / W) | 0) - g.fy)), 0);
         const ang = tgt != null ? Math.atan2(((tgt / W) | 0) - g.fy, tgt % W - g.fx) : Math.random() * Math.PI * 2, rr = Math.max(6, reach * (tgt != null ? .8 : 1) + 3);
-        const p = ringFind(Math.round(g.fx + Math.cos(ang) * rr), Math.round(g.fy + Math.sin(ang) * rr), 8, (x, y) => tileFree(x, y) && !pathMap.has(y * W + x) && !plazaSet.has(y * W + x) && !wallSet.has(y * W + x) && (typeof clearOfBuildings !== 'function' || clearOfBuildings(x, y, 2)) && !plotIn(x, y, x, y));
+        // (la antena va donde cubra esas casas: junto a ellas, y nunca pegada a otra del pueblo; antes iba siempre a las afueras y,
+        // si el centro quedaba fuera de su alcance, levantaban una antena tras otra en el mismo sitio)
+        const cx = tgt != null ? Math.round(tgt % W + (g.fx - tgt % W) * .25) : Math.round(g.fx + Math.cos(ang) * rr), cy = tgt != null ? Math.round(((tgt / W) | 0) + (g.fy - ((tgt / W) | 0)) * .25) : Math.round(g.fy + Math.sin(ang) * rr);
+        const p = ringFind(cx, cy, 10, (x, y) => tileFree(x, y) && !pathMap.has(y * W + x) && !plazaSet.has(y * W + x) && !wallSet.has(y * W + x) && (typeof clearOfBuildings !== 'function' || clearOfBuildings(x, y, 2)) && !plotIn(x, y, x, y)
+          && !teleOf(g).some(t => Math.hypot(t.i % W - x, ((t.i / W) | 0) - y) < TELE_GAP) && (tgt == null || Math.hypot(tgt % W - x, ((tgt / W) | 0) - y) <= TELE_R - 2));
+        if (!p) g.teleT = yearT + 60; // (no hay sitio que sirva: lo intentan más tarde)
         if (p) { const i = p[1] * W + p[0]; farmMap.delete(i); world.objs[i] = { key:`tele:${need}`, v:0, ox:0, oy:0, vid:g.id }; g.tele.push({ i, k:need }); g.iron -= 3; g.stone -= 4; composeRegion(p[0] - 4, p[1] - 8, p[0] + 4, p[1] + 2); addEffect(p[0] * T + 2, p[1] * T + 3, 'poof');
           if (!g.teleMsg) { g.teleMsg = true; notify(`${g.name} levanta su primera ${need === 'parabolica' ? 'antena parabólica' : 'antena de telefonía'}: la ciudad empieza a estar conectada`, { x:p[0] * T, y:p[1] * T }); } }
       }

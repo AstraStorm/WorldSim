@@ -193,3 +193,32 @@ SYSTEMS.push(dt => {
     if (!r.war.razeMsg || yearT - r.war.razeMsg > DAY_LEN * .5) { r.war.razeMsg = yearT; notify(`Las tropas de ${g.name} destrozan lo que encuentran en ${eg.name}`, { x:v.x, y:v.y }); }
   }
 });
+// ---- Modo dios: provocar una guerra (⚔ Guerra, en «Desatar»): clic en un pueblo de la nación que ataca y luego en uno
+// de la nación atacada. Se rompen sus tratados, sus aliados acuden y empieza como cualquier otra guerra ----
+REASON_TXT.dioses = 'la voluntad de los dioses';
+let godWarA = null;
+function godWar(a, b){
+  const A = nationOf(a), D = nationOf(b);
+  if (A === D) return `${a.name} y ${b.name} son de la misma nación: elige un pueblo de otra`;
+  const r = relOf(A, D); if (r.war) return `${A.name} y ${D.name} ya están en guerra`;
+  if (!warReachC(r, A, D)) return `${A.name} no tiene forma de llegar hasta ${D.name} (ni por tierra ni por mar)`;
+  r.known = true; r.v = Math.min(r.v, -60); r.reason = 'dioses';
+  r.war = { att:A.id, def:D.id, reason:'dioses', start:yearT, raidT:yearT - 40, dead:0 }; breakTreaties(A, D, r); mutualDefense(A, D); warCamp(A, D, r);
+  A.danger = D.danger = 120;
+  const sol = g0 => villagersOf(g0.id).filter(v => !v.dead && v.vid === g0.id && v.weapon).length;
+  notify(`¡Los dioses siembran la discordia: ${A.name} declara la guerra a ${D.name}! ${A.name} tiene ${sol(A)} soldados y ${popOf(A)} habitantes; ${D.name}, ${sol(D)} soldados y ${popOf(D)} habitantes`, { x:D.fx * T, y:D.fy * T });
+  sendNews(A, `${A.name} ha declarado la guerra a ${D.name}`);
+  callAllies(A, D);
+  return null;
+}
+addEventListener('DOMContentLoaded', () => {
+  SPAWN_TOOLS.add('guerra');
+  if (typeof STAKES !== 'undefined') STAKES.dioses = 1; // (una guerra de los dioses va en serio: con misiles investigados, se arman)
+  const base = godClick; godClick = function(sx, sy){
+    if (params.tool !== 'guerra') { godWarA = null; return base.apply(this, arguments); }
+    const g = villageAt(sx, sy); if (!g || !popOf(g)) { hud.textContent = 'Haz clic sobre un pueblo con gente.'; return; }
+    if (!godWarA || !popOf(godWarA)) { godWarA = g; hud.textContent = `⚔ Ataca ${nationOf(g).name}: ahora haz clic en un pueblo de la nación a la que declarará la guerra (Esc para cancelar)`; return; }
+    const err = godWar(godWarA, g); if (err) { hud.textContent = err; if (nationOf(godWarA) !== nationOf(g)) godWarA = null; return; }
+    hud.textContent = `⚔ ${nationOf(godWarA).name} contra ${nationOf(g).name}: ¡guerra!`; godWarA = null;
+  };
+});

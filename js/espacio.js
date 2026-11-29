@@ -50,6 +50,17 @@ const padOf = g => g.spacePad != null && world.objs[g.spacePad] && world.objs[g.
 const bestRocket = g => { const lv = padOf(g), xp = g.rocketXP || 0; let best = null;
   if (!g.rocketOk && xp > 0) { g.rocketOk = {}; for (const [k, R] of Object.entries(ROCKETS)) if (R.xp + 2 <= xp) g.rocketOk[k] = true; } /* (partidas de antes: lo que ya volaban, ya lo dominan) */
   for (const [k, R] of Object.entries(ROCKETS)) { if (best && !(g.rocketOk || {})[best]) break; if (R.need.every(s => knowsSci(g, s)) && (R.pad || 1) <= lv && xp >= R.xp) best = k; } return best; };
+// Lo grande (lanzaderas, cohetes, silos, misiles) lo paga la nación entre todos sus pueblos, la capital primero: con el
+// tesoro y el hierro de la capital solos casi nunca llegaba (un cohete pide 30 monedas y las capitales rondaban 10-20)
+const natTownsOf = g => [g, ...liveTowns().filter(o => o !== g && nationOf(o) === nationOf(g))];
+const natGet = (g, k) => natTownsOf(g).reduce((s, o) => s + Math.max(0, k === 'money' ? (ecOf(o) ? ecOf(o).treas : 0) : (o[k] || 0)), 0);
+function natTake(g, k, amt){
+  for (const o of natTownsOf(g)) { if (amt <= 0) break;
+    if (k === 'money') { const e = ecOf(o); if (!e) continue; const d = Math.min(amt, Math.max(0, e.treas)); e.treas -= d; amt -= d; }
+    else { const d = Math.min(amt, Math.max(0, o[k] || 0)); o[k] = (o[k] || 0) - d; amt -= d; } }
+}
+const natFuel = (g, f) => natGet(g, 'fuel') >= f || natGet(g, 'coal') >= f * 2; // (combustible, o el doble de carbón)
+const natTakeFuel = (g, f) => { if (natGet(g, 'fuel') >= f) natTake(g, 'fuel', f); else natTake(g, 'coal', f * 2); };
 let rockets = [], rocketBits = [];
 let spaceT = 0;
 SYSTEMS.push(dt => {
@@ -59,9 +70,9 @@ SYSTEMS.push(dt => {
     const lv = padOf(g), at = { x:g.fx * T, y:g.fy * T };
     // Construir o mejorar la lanzadera
     const xp = g.rocketXP || 0, wantLv = knowsSci(g, 'estacion_espacial') && xp >= 9 ? 3 : knowsSci(g, 'cohete_2fases') && xp >= 3 ? 2 : 1; // (se amplía cuando ya tienen experiencia)
-    if (lv < wantLv && (g.iron || 0) >= 30 && g.stone >= 60 && !(g.padFail > yearT - DAY_LEN / 3) && !rockets.some(r => r.g === g.id)) {
-      if (!lv) { const s = typeof farSite === 'function' ? farSite(g, 6, 9) : null; if (!s) { g.padFail = yearT; continue; } clearRocks(s[0] - 6, s[1] - 10, s[0] + 6, s[1] + 1); for (let yy = s[1] - 9; yy <= s[1]; yy++) for (let xx = s[0] - 6; xx <= s[0] + 6; xx++) farmMap.delete(yy * W + xx); g.spacePad = s[1] * W + s[0]; }
-      world.objs[g.spacePad] = { key:`space:lanzadera${lv + 1}`, v:0, ox:0, oy:0, vid:g.id }; g.iron -= 30; g.stone -= 60; const x = g.spacePad % W, y = (g.spacePad / W) | 0;
+    if (lv < wantLv && natGet(g, 'iron') >= 30 && natGet(g, 'stone') >= 60 && !(g.padFail > yearT - DAY_LEN / 3) && !rockets.some(r => r.g === g.id)) {
+      if (!lv) { const s = typeof farSite === 'function' ? farSite(g, 6, 9) : null; if (!s) { if (!farSitePending) g.padFail = yearT; continue; } /* (búsqueda a medias: sigue en la próxima vuelta) */ clearRocks(s[0] - 6, s[1] - 10, s[0] + 6, s[1] + 1); for (let yy = s[1] - 9; yy <= s[1]; yy++) for (let xx = s[0] - 6; xx <= s[0] + 6; xx++) farmMap.delete(yy * W + xx); g.spacePad = s[1] * W + s[0]; }
+      world.objs[g.spacePad] = { key:`space:lanzadera${lv + 1}`, v:0, ox:0, oy:0, vid:g.id }; natTake(g, 'iron', 30); natTake(g, 'stone', 60); const x = g.spacePad % W, y = (g.spacePad / W) | 0;
       composeRegion(x - 12, y - 16, x + 12, y + 4); addEffect(x * T + 2, y * T + 3, 'poof'); if (!lv) connect(g, x, y);
       notify(lv ? `${g.name} amplía su lanzadera: ${lv + 1 === 3 ? 'ya es un puerto espacial' : 'ya puede lanzar cohetes de dos fases'}` : `${g.name} termina su primera lanzadera de cohetes`, { x:x * T, y:y * T });
       continue;
@@ -69,10 +80,10 @@ SYSTEMS.push(dt => {
     if (!lv || rockets.some(r => r.g === g.id) || (g.launchT || 0) > yearT) continue;
     const k = bestRocket(g); if (!k) continue;
     const reuse = !!g.reusable, cost = { iron:reuse ? 6 : 15, fuel:reuse ? 5 : 10, money:reuse ? 15 : 30 };
-    const fuelOk = (g.fuel || 0) >= cost.fuel || (g.coal || 0) >= cost.fuel * 2, ec = ecOf(g);
-    if ((g.iron || 0) < cost.iron || !fuelOk || (ec && ec.treas < cost.money)) continue;
+    const fuelOk = natFuel(g, cost.fuel), ec = ecOf(g);
+    if (natGet(g, 'iron') < cost.iron || !fuelOk || (ec && natGet(g, 'money') < cost.money)) continue;
     const m = rocketMission(g, k); if (!m) continue;
-    g.iron -= cost.iron; if ((g.fuel || 0) >= cost.fuel) g.fuel -= cost.fuel; else g.coal -= cost.fuel * 2; if (ec) ec.treas -= cost.money; g.reusable = false;
+    natTake(g, 'iron', cost.iron); natTakeFuel(g, cost.fuel); if (ec) natTake(g, 'money', cost.money); g.reusable = false;
     g.launchT = yearT + DAY_LEN * ((g.rocketOk || {})[k] ? 3 : 2); // (mientras lo perfeccionan, lanzan más a menudo)
     const [x, y] = padSpot(g);
     const R = { g:g.id, k, m, x, y, x0:x, y0:y, alt:0, v:0, t:10, phase:'cuenta', parts:ROCKETS[k].fases === 3 ? 3 : ROCKETS[k].fases, liquid:knowsSci(g, 'combustible_liquido'), auto:knowsSci(g, 'aterrizaje_auto') };

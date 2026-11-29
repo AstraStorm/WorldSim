@@ -152,7 +152,7 @@ function truckRoute(x0, y0, x1, y1){
 function keepsAir(g, x, y){
   if (typeof farSite !== 'function' || !knowsSci(g, 'aviacion') || hasAirfield(g)) return true;
   const i = y * W + x, was = world.objs[i], r0 = g.refinery; world.objs[i] = { key:'oil:refineria', v:0, ox:0, oy:0, vid:g.id }; g.refinery = i; abT = -1;
-  try { return !!farSite(g, 13, 13); } finally { if (was) world.objs[i] = was; else delete world.objs[i]; g.refinery = r0; abT = -1; }
+  try { return !!farSite(g, 13, 13, true); } finally { if (was) world.objs[i] = was; else delete world.objs[i]; g.refinery = r0; abT = -1; }
 }
 // La refinería, pegada a la central (la zona industrial, junta: menos sitio); si no se puede, donde iría una central
 function refinerySite(g){

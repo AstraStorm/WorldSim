@@ -35,21 +35,21 @@ SYSTEMS.push(dt => {
     if (nationOf(g) !== g || !knowsSci(g, 'misiles')) continue;
     if (missileBanned(g) && !hasLaw(g, 'desarme') && (g.banBreakT || 0) < yearT) { g.banBreakT = yearT + DAY_LEN; // (una vez al día se lo plantean)
       const worst = liveTowns().filter(o => atWar(g, o) && !noProlif(g, o)).reduce((m, o) => Math.max(m, warStakes(g, o)), 0);
-      if (worst >= 1.5 && Math.random() < .35) leaveBan(g, true); }
+      if (worst >= 1 && Math.random() < .5) leaveBan(g, true); } // (en una guerra de verdad, la convención pesa menos que defenderse)
     if (hasLaw(g, 'desarme') || missileBanned(g)) { dismantleSilo(g); continue; } // (desarme o convención firmada: fuera silos, uno al día)
     const ec = ecOf(g), foes = liveTowns().filter(o => atWar(g, o) && !noProlif(g, o)), S = silosOf(g), want = (hasLaw(g, 'disuasion') ? 2 : 1) + Math.floor(popOf(g) / 120);
     // Mantener los silos cuesta dinero cada día; sin pagar, no funcionan
-    if (S.length && (g.siloPayT || 0) < yearT) { g.siloPayT = yearT + DAY_LEN; const fee = S.length * SILO_FEE; if (!ec || ec.treas >= fee) { if (ec) ec.treas -= fee; g.siloUnpaid = false; } else g.siloUnpaid = true; }
+    if (S.length && (g.siloPayT || 0) < yearT) { g.siloPayT = yearT + DAY_LEN; const fee = S.length * SILO_FEE; if (!ec || natGet(g, 'money') >= fee) { if (ec) natTake(g, 'money', fee); g.siloUnpaid = false; } else g.siloUnpaid = true; }
     // Silos: en guerra (o con la ley de disuasión), hasta los que quiera; son caros
     const serious = foes.some(o => warStakes(g, o) >= .5 || (world.mUsed || {})[nationOf(o).id + '>' + g.id]); // (por una disputa de nada no se gasta uno esto; si le han lanzado, se arma para responder)
-    if ((serious || hasLaw(g, 'disuasion')) && S.length < want && (g.iron || 0) >= SILO_COST.iron && g.stone >= SILO_COST.stone && (!ec || ec.treas >= SILO_COST.money) && !(g.siloFail > yearT - DAY_LEN / 3)) {
-      const s = typeof farSite === 'function' ? farSite(g, 3, 4) : null; if (!s) { g.siloFail = yearT; continue; } clearRocks(s[0] - 3, s[1] - 4, s[0] + 3, s[1] + 1);
-      const i = s[1] * W + s[0]; world.objs[i] = { key:'silo:0', v:0, ox:0, oy:0, vid:g.id }; g.silos.push({ i, f:0, st:'cerrado', t:0, ready:yearT + 20 }); g.iron -= SILO_COST.iron; g.stone -= SILO_COST.stone; if (ec) ec.treas -= SILO_COST.money;
+    if ((serious || hasLaw(g, 'disuasion')) && S.length < want && natGet(g, 'iron') >= SILO_COST.iron && natGet(g, 'stone') >= SILO_COST.stone && (!ec || natGet(g, 'money') >= SILO_COST.money) && !(g.siloFail > yearT - DAY_LEN / 3)) {
+      const s = typeof farSite === 'function' ? farSite(g, 3, 4) : null; if (!s) { if (!farSitePending) g.siloFail = yearT; continue; } /* (búsqueda a medias: sigue en la próxima vuelta) */ clearRocks(s[0] - 3, s[1] - 4, s[0] + 3, s[1] + 1);
+      const i = s[1] * W + s[0]; world.objs[i] = { key:'silo:0', v:0, ox:0, oy:0, vid:g.id }; g.silos.push({ i, f:0, st:'cerrado', t:0, ready:yearT + 20 }); natTake(g, 'iron', SILO_COST.iron); natTake(g, 'stone', SILO_COST.stone); if (ec) natTake(g, 'money', SILO_COST.money);
       composeRegion(s[0] - 6, s[1] - 8, s[0] + 6, s[1] + 3); notify(`${g.name} construye un silo de misiles (le ha costado ${SILO_COST.iron} de hierro, ${SILO_COST.stone} de piedra${ec ? ` y ${SILO_COST.money} ${coinPl(g)}` : ''}, y mantenerlo también cuesta)`, { x:s[0] * T, y:s[1] * T }); continue;
     }
     // Fabricar misiles: uno cada día y medio como mucho, con hierro, combustible y dinero (se guardan, dos por silo)
-    if (S.length && (serious || hasLaw(g, 'disuasion')) && (g.mStock || 0) < S.length * 2 && (g.mMakeT || 0) < yearT && (g.iron || 0) >= MISSILE_COST.iron && ((g.fuel || 0) >= MISSILE_COST.fuel || (g.coal || 0) >= MISSILE_COST.fuel * 2) && (!ec || ec.treas >= MISSILE_COST.money)) {
-      g.iron -= MISSILE_COST.iron; if ((g.fuel || 0) >= MISSILE_COST.fuel) g.fuel -= MISSILE_COST.fuel; else g.coal -= MISSILE_COST.fuel * 2; if (ec) ec.treas -= MISSILE_COST.money;
+    if (S.length && (serious || hasLaw(g, 'disuasion')) && (g.mStock || 0) < S.length * 2 && (g.mMakeT || 0) < yearT && natGet(g, 'iron') >= MISSILE_COST.iron && natFuel(g, MISSILE_COST.fuel) && (!ec || natGet(g, 'money') >= MISSILE_COST.money)) {
+      natTake(g, 'iron', MISSILE_COST.iron); natTakeFuel(g, MISSILE_COST.fuel); if (ec) natTake(g, 'money', MISSILE_COST.money);
       g.mStock = (g.mStock || 0) + 1; g.mMakeT = yearT + DAY_LEN * 1.5;
       if (!g.mMadeMsg) { g.mMadeMsg = true; notify(`${g.name} fabrica su primer misil: ${MISSILE_COST.iron} de hierro, ${MISSILE_COST.fuel} de combustible${ec ? ` y ${MISSILE_COST.money} ${coinPl(g)}` : ''} cada uno`, { x:g.fx * T, y:g.fy * T }); }
     }
@@ -218,6 +218,7 @@ SYSTEMS.push(dt => {
   const wantsBan = m => !hasLaw(m, 'disuasion') && !(tyranny(m) && silosOf(m).length) && !(world.mUsed && Object.keys(world.mUsed).some(k => k.endsWith('>' + m.id)) && silosOf(m).length); // (quien acaba de sufrir un ataque y tiene con qué responder, no)
   const B = missileBan();
   if (!B) {
+    if (!liveTowns().some(g => silosOf(g).length)) return; // (se vota cuando ya hay silos en el mundo, no al inventarlos)
     if ((world.banVoteT || 0) > yearT) return; world.banVoteT = yearT + DAY_LEN * 3;
     const yes = members.filter(m => (typeof delegateOf !== 'function' || delegateOf(m)) && wantsBan(m)), no = members.length - yes.length;
     let txt = `El ${COUNCIL_NAME} vota una convención contra los misiles: ${yes.length} a favor, ${no} en contra`;

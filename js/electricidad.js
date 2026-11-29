@@ -202,7 +202,7 @@ SYSTEMS.push(() => {
   if (!world || typeof hasRefinery !== 'function') return;
   for (const g of villages) { if (g.refV === 3) continue; g.refV = 3; if (!hasRefinery(g)) continue;
     const i = g.refinery, x = i % W, y = (i / W) | 0, keep = g.refinery; g.refinery = null;
-    const clash = (typeof bigClash === 'function' && bigClash(x, y, 5, 6)) || (knowsSci(g, 'aviacion') && !hasAirfield(g) && !farSite(g, 13, 13)); if (!clash) { g.refinery = keep; continue; } // (o si no deja sitio para el aeródromo)
+    const clash = (typeof bigClash === 'function' && bigClash(x, y, 5, 6)) || (knowsSci(g, 'aviacion') && !hasAirfield(g) && !farSite(g, 13, 13, true)); if (!clash) { g.refinery = keep; continue; } // (o si no deja sitio para el aeródromo)
     const ob = world.objs[i]; delete world.objs[i]; composeRegion(x - 14, y - 14, x + 14, y + 4);
     const s0 = typeof refinerySite === 'function' ? refinerySite(g) : plantSite(g); if (!s0) { world.objs[i] = ob; g.refinery = keep; composeRegion(x - 14, y - 14, x + 14, y + 4); continue; }
     const j = s0[1] * W + s0[0]; world.objs[j] = ob; g.refinery = j; composeRegion(s0[0] - 14, s0[1] - 14, s0[0] + 14, s0[1] + 4); connect(g, s0[0], s0[1]); }
