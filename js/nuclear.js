@@ -182,19 +182,19 @@ const puffSprites = MUSH_PAL.map(([r, g, b]) => {
   gr = x.createRadialGradient(S * .62, S * .78, 0, S * .62, S * .78, S * .5); gr.addColorStop(0, 'rgba(20,10,5,.42)'); gr.addColorStop(1, 'rgba(20,10,5,0)'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
   return c;
 });
-const MUSH_LIFE = 32; // segundos que dura la nube
+const MUSH_LIFE = 22, CAP_FADE = [9, 7]; // segundos que dura la nube; el sombrero empieza a deshacerse a los 9 s y en 7 más no queda nada
 function mushInit(N){
   N.parts = []; N.dust = []; N.last = N.t0;
   const R = Math.random;
-  for (let k = 0; k < 340; k++) N.parts.push({ born:k < 50 ? R() * .8 : Math.pow(R(), 1.6) * 13, x:(R() - .5) * 22, y:0, vy:0, th:R() * Math.PI * 2, ph:R() * Math.PI * 2, rr:.25 + R() * .55, sz:.7 + R() * .6, heat:1, st:0, jit:R() });
+  for (let k = 0; k < 300; k++) N.parts.push({ born:k < 50 ? R() * .8 : Math.pow(R(), 1.6) * 9, x:(R() - .5) * 22, y:0, vy:0, th:R() * Math.PI * 2, ph:R() * Math.PI * 2, rr:.25 + R() * .55, sz:.7 + R() * .6, heat:1, st:0, jit:R() });
   for (let k = 0; k < 260; k++) { const a = R() * Math.PI * 2; N.dust.push({ a, sp:.35 + R() * .65, sz:.7 + R() * .9, born:R() * .8 }); }
 }
 function drawMushroom(N, t){
   if (!N.parts) mushInit(N);
   const now = performance.now(), dt = Math.min(.1, (now - N.last) / 1000); N.last = now;
-  const x = N.x, y = N.y, SC = 1.6, Hmax = 300 * SC, wind = t > 12 ? (t - 12) * 2.2 : 0;
-  const rise = easeOut(t / 11), capY = y - 30 - Hmax * rise, Rc = (18 + 62 * easeOut(t / 13)) * SC, cx = x + wind;
-  const fadeAll = t < MUSH_LIFE - 10 ? 1 : Math.max(0, (MUSH_LIFE - t) / 10);
+  const x = N.x, y = N.y, SC = 1.6, Hmax = 185 * SC, wind = t > 8 ? (t - 8) * 2.6 : 0;
+  const rise = easeOut(t / 8), capY = y - 24 - Hmax * rise, Rc = (16 + 50 * easeOut(t / 10)) * SC, cx = x + wind;
+  const fadeAll = t < MUSH_LIFE - 8 ? 1 : Math.max(0, (MUSH_LIFE - t) / 8), capFade = t < CAP_FADE[0] ? 1 : Math.max(0, 1 - (t - CAP_FADE[0]) / CAP_FADE[1]);
   // La cúpula de condensación: una burbuja blanca que se hincha en un segundo y se desvanece
   if (t < 2.2) { const k = easeOut(t / 1.2), R = 210 * SC * k, a = .5 * Math.max(0, 1 - t / 2.2), g = vctx.createRadialGradient(x, y, R * .55, x, y, R);
     g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.85, `rgba(245,248,255,${a})`); g.addColorStop(1, 'rgba(245,248,255,0)'); vctx.fillStyle = g; vctx.beginPath(); vctx.ellipse(x, y, R, R * .7, 0, 0, Math.PI * 2); vctx.fill(); }
@@ -229,8 +229,8 @@ function drawMushroom(N, t){
     const p = L.p, heat = p.heat * Math.max(0, 1 - t / 14) + (t < 1.5 ? 1 - t / 1.5 : 0), top = L.z < 0 ? .2 : 0; // (lo de arriba y lo de atrás, un poco más claro)
     let ci = heat > .85 ? 0 : heat > .65 ? 1 : heat > .45 ? 2 : heat > .3 ? 3 : heat > .18 ? 4 : heat > .08 ? 5 : t < 16 ? 6 : 7;
     if (ci >= 6 && (L.py < capY - Rc * .2 || top)) ci += 1; // las crestas, más claras (les da el sol)
-    const a = Math.min(1, (t - p.born) * 4) * fadeAll * (ci >= 7 ? .9 : 1); if (a < .02) continue;
-    const s = L.s * (1 + Math.max(0, t - 18) * .05); // al final se hinchan y se deshacen
+    const a = Math.min(1, (t - p.born) * 4) * (p.st ? Math.min(fadeAll, capFade) : fadeAll) * (ci >= 7 ? .9 : 1); if (a < .02) continue; // (el sombrero se deshace antes que el tallo)
+    const s = L.s * (1 + Math.max(0, t - (p.st ? CAP_FADE[0] : 12)) * .07); // al final se hinchan y se deshacen
     vctx.globalAlpha = a; vctx.drawImage(puffSprites[Math.min(9, ci)], L.px - s / 2, L.py - s / 2, s, s);
   }
   vctx.globalAlpha = 1;

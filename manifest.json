@@ -1,8 +1,12 @@
 {
  "juego": "World Sim",
- "version": "202611290234",
- "fecha": "2026-11-29 02:34",
+ "version": "202611290240",
+ "fecha": "2026-11-29 02:40",
  "novedades": [
+  {
+   "fecha": "2026-11-29",
+   "texto": "Bomba atómica más grande y una nube de verdad: bocanadas de humo con volumen que salen del suelo y se enroscan en el sombrero"
+  },
   {
    "fecha": "2026-11-29",
    "texto": "La era nuclear: uranio, minas de uranio, la bomba atómica con su hongo y la radiación"
@@ -46,14 +50,10 @@
   {
    "fecha": "2026-11-28",
    "texto": "Coches: el automóvil, fábricas con la marca de cada nación y sus modelos (dos berlinas, familiar, sedán y deportivo), concesionarios, compra, comercio por las rutas y en cargueros; gasolineras con el precio de la gasolina y del diésel que sube y baja, quejas cuando se dispara y tráfico por las calles con coches de colores"
-  },
-  {
-   "fecha": "2026-11-28",
-   "texto": "Dibujos de la hoja 15: el cine (el teatro de una ciudad con corriente), el refugio de esquí, las casetas, torres y sillas del telesilla, los cañones de nieve y la caseta de alquiler; el telesilla a un lado de la pista con el cable por lo alto de las torres"
   }
  ],
  "archivos": {
-  "index.html": "4ee4b2376da7e0e30a5ff0c84515c13e19fbac5d",
+  "index.html": "4c030b396c165b4bb94e9380b68040e3a35daafb",
   "css/estilo.css": "eb2c6a0c3b417250272a46180e1767d087996425",
   "js/agencia.js": "dd15e5ae8fa08af254622aba102dafae859910b9",
   "js/aldeanos.js": "894bdde149d203050654ab050111100f63314609",
@@ -61,7 +61,7 @@
   "js/anexiones.js": "3964c6742aaa12b345eda176610995890da0903f",
   "js/arbolciencia.js": "6adbc98342ac7094fd87acfd46ddd5176d4e1afd",
   "js/armas.js": "344fd9b75d56a80d749751772348897c10d784d6",
-  "js/arte.js": "93e452cd052f7b89f05351df67c74542b1a607a5",
+  "js/arte.js": "2334fccd37469a409ba3dadc018bb440f60abad9",
   "js/arte_mapa.js": "a16152d95bae935112098770f82d4862bc7e21fc",
   "js/automatizacion.js": "b0c9d760d1de77a37eebb4c7b97d47130dbd35b5",
   "js/aviacion.js": "bbe883ee7008d19dbb62f194c847c596993c830f",
@@ -143,7 +143,7 @@
   "js/monedas.js": "140cee68524bf3ac2eb75ac948e10c1c1b93dd6e",
   "js/mundo.js": "797f791965816cb886a4c4410fa5773e6f760c8c",
   "js/noticias.js": "11ffc23894887afe32946f29c6721dfd2183720d",
-  "js/nuclear.js": "d4656a4e4b1280f4942ec3aac3e288aa9e866366",
+  "js/nuclear.js": "386d25e1029103a7ae428e414d52cf0174c628f2",
   "js/nucleo.js": "7392638ef1e54ca7fc795f989207f7295999e4b7",
   "js/ocio.js": "ac5655ffdb530c8f6abe0d92473cb4c016a76fe8",
   "js/okupas.js": "8bf7e443dddd18ca6dca6ccfbe64b9cbb772f040",
